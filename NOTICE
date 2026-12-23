@@ -1,0 +1,75 @@
+Bones
+Copyright 2026 The Bones authors
+
+You can use this software under the MIT license (LICENSE-MIT) or the Apache License, Version 2.0
+(LICENSE-APACHE). You choose which one.
+
+The repository and the Python package contain the third-party material in this file. Each item keeps its
+own licence. The licence texts are in the folders given below.
+
+
+1. Appearance meshes of public robot models
+
+Files: src/robot_bones/library/skins/*.rgsk
+Licence texts: src/robot_bones/library/skins/licenses/
+
+Each file holds the visual meshes of one public robot model. The meshes were simplified by vertex clustering
+to about 80,000 triangles for each robot and moved into the link frames of this package.
+
+  File               Source                                                  Licence
+  anymal_b.rgsk      MuJoCo Menagerie, anybotics_anymal_b                    BSD-3-Clause, ANYbotics AG
+  anymal_c.rgsk      MuJoCo Menagerie, anybotics_anymal_c                    BSD-3-Clause, ANYbotics AG
+  b2.rgsk            unitreerobotics/unitree_mujoco, b2                      BSD-3-Clause, Unitree Robotics
+  g1.rgsk            MuJoCo Menagerie, unitree_g1                            BSD-3-Clause, Unitree Robotics
+  go2.rgsk           MuJoCo Menagerie, unitree_go2                           BSD-3-Clause, Unitree Robotics
+  mini_cheetah.rgsk  Improbable-AI/rapid-locomotion-rl, mini_cheetah.urdf    MIT, MIT Improbable AI Lab
+  spot.rgsk          MuJoCo Menagerie, boston_dynamics_spot                  BSD-3-Clause, Clearpath Robotics Inc.
+  tron1.rgsk         limxdynamics/robot-description, PF_TRON1A               Apache-2.0, LimX Dynamics
+  ur5e.rgsk          MuJoCo Menagerie, universal_robots_ur5e                 BSD-3-Clause, ROS Industrial Consortium
+
+The robot files with the same names in src/robot_bones/library/robots/ were written by the importer of this
+package from the same models. They hold joint positions, joint limits, masses and peak torques as numbers.
+
+
+2. three.js
+
+File: src/robot_bones/web/lib/three-bundle.js (three.js r188 and some of its add-ons, such as the orbit
+      controls and the CSS2D renderer, bundled into one file)
+Licence: MIT, Copyright 2010-2026 three.js authors
+Licence text: src/robot_bones/web/lib/LICENSE-three.txt
+Source: https://github.com/mrdoob/three.js
+
+
+3. MuJoCo WebAssembly build
+
+Files: src/robot_bones/web/lib/mujoco/mujoco.js, src/robot_bones/web/lib/mujoco/mujoco.wasm
+       (npm package @mujoco/mujoco 4.2.0, not changed)
+Licence: Apache-2.0, Copyright DeepMind Technologies Limited
+Licence text: src/robot_bones/web/lib/mujoco/LICENSE
+Source: https://github.com/google-deepmind/mujoco
+
+
+4. B612 and B612 Mono fonts
+
+Files: src/robot_bones/web/fonts/*.woff2 (Latin subsets)
+Licence: SIL Open Font License 1.1, Copyright 2012 The B612 Project Authors
+Licence text: src/robot_bones/web/fonts/OFL.txt
+Source: https://github.com/polarsys/b612
+
+The name in docs/design/icons/bones-wordmark-*.svg is set in B612 Bold and stored as outlines.
+
+
+5. Phone model
+
+File: src/robot_bones/library/phones/iphone_17_pro.xml
+Licence: MIT or Apache-2.0, Copyright 2026 iMuninn contributors
+Source: https://github.com/Bardreamaster/imuninn (written by imuninn 0.4.0, `imuninn hardware export`)
+
+iMuninn takes the dimensions and the frames from Apple's dimensional drawing of the phone in the Accessory
+Design Guidelines.
+
+
+Product names
+
+The names of robots, motors and phones in this repository belong to their owners. This project is not
+connected with those companies, and the parametric models are not vendor data.
