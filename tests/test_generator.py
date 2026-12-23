@@ -94,20 +94,30 @@ def test_benchmark_mass_matches_source(name):
     c = load_spec(name)["meta"]["compare"]
     b = build(resolve(load_spec(name)), scene=False)
     assert abs(b.info["mass"] - c["mass_src"]) < 0.02, "total mass within 20 g of the source model"
-    assert c["max_com_err_mm"] < 30
+    # the largest offset is Mini Cheetah's 64 g shank: its source puts the centre of mass 8 mm below the sole
+    assert c["max_com_err_mm"] < 40
 
 
-@pytest.mark.parametrize("name, knee", [("go2", "FL_calf_joint"), ("b2", "FL_calf_joint"), ("spot", "fl_kn")])
-def test_knee_motor_rides_on_the_upper_leg(name, knee):
-    """The source models carry the knee motor on the upper leg, near the hip; so does the imported robot."""
-    j = next(x for x in resolve(load_spec(name)).joints() if x.name == knee)
-    assert j.remote and j.carrier is j.parent
-    assert np.linalg.norm(j.p_center) < 0.55 * np.linalg.norm(j.p_link), "nearer to the hip than to the knee"
+@pytest.mark.parametrize("name", [n for n in list_robots() if (load_spec(n).get("meta") or {}).get("source_joints")])
+def test_every_motor_sits_on_its_joint(name):
+    """The stator is on the parent link, the rotor on the child link, and both are centred on the joint axis."""
+    r = resolve(load_spec(name))
+    b = build(r, scene=False, floating=False)
+    m, d = b.model, mujoco.MjData(b.model)
+    mujoco.mj_forward(m, d)
+    for j in r.joints():
+        anchor, axis = d.xanchor[m.joint(j.name).id] * 1000.0, d.xaxis[m.joint(j.name).id]
+        rot = d.xmat[m.body(j.parent.name).id].reshape(3, 3)
+        for p in (j.p_mount, j.p_back):
+            off = rot @ p + d.xpos[m.body(j.parent.name).id] * 1000.0 - anchor
+            assert np.linalg.norm(off - axis * (axis @ off)) < 1e-6, f"{j.name}: the motor is off its joint axis"
+        assert abs(abs(float(axis @ (rot @ j.z))) - 1.0) < 1e-9, f"{j.name}: the motor axis is the joint axis"
 
 
 @pytest.mark.parametrize("name, knee", [("go2", "FL_calf_joint"), ("b2", "FL_calf_joint")])
 def test_leg_rods_lie_in_one_plane(name, knee):
-    """The rods of the upper and the lower leg end in one plane across the hip pitch axis."""
+    """The rods of the upper and the lower leg lie in one plane across the hip pitch axis. The upper rod ends on the
+    mounting face of the knee motor and the lower one starts on its output face, one flange height further."""
     r = resolve(load_spec(name))
     b = build(r, scene=False, floating=False)
     m, d = b.model, mujoco.MjData(b.model)
@@ -122,7 +132,8 @@ def test_leg_rods_lie_in_one_plane(name, knee):
         assert rods, f"{part.name} has a rod"
         for p in rods:
             across += [float(axis @ (rot @ p["p0"] + pos)), float(axis @ (rot @ p["p1"] + pos))]
-    assert max(across) - min(across) < 1.0, f"rod ends spread {max(across) - min(across):.1f} mm across the leg"
+    spread = max(across) - min(across)
+    assert spread < j.motor.out_offset + 0.5, f"rod ends spread {spread:.1f} mm across the leg"
 
 
 def test_generic_motor_scales_with_torque():
@@ -700,10 +711,28 @@ def _stands_on_feet_then_lies_on_the_ground(r):
     d.qpos[3:7] = [0.7071, 0.7071, 0, 0]
     for _ in range(1500):
         mujoco.mj_step(m, d)
-    assert d.xipos[1:, 2].min() > 0, "no body ends up below the floor"
+    # A centre of mass can lie outside the shapes of its link (the last link of an arm stands for the hand too), so
+    # it may dip a few millimetres under the floor while every shape rests on it.
+    assert d.xipos[1:, 2].min() > -0.01, "no body ends up below the floor"
+    assert min(_lowest_point(m, d, g) for g in range(m.ngeom) if m.geom_contype[g] == 2) > -0.003, "no shape sinks in"
     assert d.ncon > 0
     for c in d.contact[: d.ncon]:
         assert not (m.geom_contype[c.geom1] == 2 and m.geom_contype[c.geom2] == 2), "the parts pass through each other"
+
+
+def _lowest_point(m, d, g):
+    """Height of the lowest point of geom ``g`` (m)."""
+    centre, up, size = d.geom_xpos[g][2], d.geom_xmat[g].reshape(3, 3)[2], m.geom_size[g]
+    kind = m.geom_type[g]
+    if kind == mujoco.mjtGeom.mjGEOM_SPHERE:
+        return centre - size[0]
+    if kind == mujoco.mjtGeom.mjGEOM_CAPSULE:
+        return centre - abs(up[2]) * size[1] - size[0]
+    if kind == mujoco.mjtGeom.mjGEOM_CYLINDER:
+        return centre - abs(up[2]) * size[1] - size[0] * math.sqrt(max(0.0, 1.0 - up[2] ** 2))
+    if kind == mujoco.mjtGeom.mjGEOM_BOX:
+        return centre - float(np.abs(up) @ size)
+    return centre - m.geom_rbound[g]
 
 
 def test_ground_contact_can_be_switched_off_and_stays_out_of_urdf(tmp_path):

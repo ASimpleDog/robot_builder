@@ -43,29 +43,26 @@ the position and direction of each joint axis, the limits, the start pose, and t
 It then replaces each actuator with a [motor sized from its peak torque](motors.md) and each link with rods.
 Limbs that mirror each other become one template with one set of parameters.
 
-The importer places the motors so that each link has the mass and the centre of mass of the source link:
+The importer keeps every motor on its joint and gives each link the mass and the centre of mass of the source link:
 
-- A motor starts with its output face on the joint point. The rods of a leg then lie in one plane.
+- A motor has its output face on the joint point. The rods of a leg then lie in one plane.
 - A motor slides along its joint axis (`motor_shift`) until the link that carries it has the centre of mass of the source link.
-- A motor leaves its joint (`motor_at`) when the centre of mass of the source link lies far from the joint axis and near the joint above.
-  The knee motors of `go2`, `b2`, `mini_cheetah`, `spot` and `tron1` sit at the top of the upper leg.
-  In `g1` the motors of ankle roll, wrist pitch, waist roll and waist pitch sit one link further up.
 - The link's `com` holds the rest of the difference.
-- When the motors weigh more than the source links, all motors of the robot become lighter in steps of 10 %.
-  The motors of `g1` have 0.7 times the mass that their torque gives.
+- A motor becomes lighter where the source link weighs less than the motor parts on it, and where the link still balances too near the joint.
+  The knee motor of `go2` weighs 0.50 kg, and a [motor sized from its torque](motors.md) weighs 0.83 kg. On the robot this motor sits at the top of the thigh.
 
-[Robot files](robot-files.md) describes `motor_shift`, `motor_at` and `com`.
+[Robot files](robot-files.md) describes `motor_shift` and `com`.
 
 | Name | Source model | Licence of the source | Largest axis offset | Largest offset of a link's centre of mass |
 | --- | --- | --- | --- | --- |
-| `go2` | MuJoCo Menagerie, `unitree_go2` | BSD-3-Clause | 0 mm | 0.1 mm |
-| `b2` | `unitreerobotics/unitree_mujoco` | BSD-3-Clause | 0 mm | 0 mm |
+| `go2` | MuJoCo Menagerie, `unitree_go2` | BSD-3-Clause | 0 mm | 0.6 mm |
+| `b2` | `unitreerobotics/unitree_mujoco` | BSD-3-Clause | 0 mm | 0.3 mm |
 | `anymal_b` | MuJoCo Menagerie, `anybotics_anymal_b` | BSD-3-Clause | 0 mm | 0 mm |
 | `anymal_c` | MuJoCo Menagerie, `anybotics_anymal_c` | BSD-3-Clause | 0 mm | 0 mm |
-| `mini_cheetah` | `Improbable-AI/rapid-locomotion-rl` (URDF) | MIT | 0 mm | 17.6 mm |
-| `spot` | MuJoCo Menagerie, `boston_dynamics_spot` | BSD-3-Clause | 0 mm | 0 mm |
-| `tron1` | `limxdynamics/robot-description`, `PF_TRON1A` | Apache-2.0 | 0 mm | 0.1 mm |
-| `g1` | MuJoCo Menagerie, `unitree_g1` | BSD-3-Clause | 0.03 mm | 20.7 mm |
+| `mini_cheetah` | `Improbable-AI/rapid-locomotion-rl` (URDF) | MIT | 0 mm | 37.6 mm |
+| `spot` | MuJoCo Menagerie, `boston_dynamics_spot` | BSD-3-Clause | 0 mm | 0.7 mm |
+| `tron1` | `limxdynamics/robot-description`, `PF_TRON1A` | Apache-2.0 | 0 mm | 1 mm |
+| `g1` | MuJoCo Menagerie, `unitree_g1` | BSD-3-Clause | 0.03 mm | 1 mm |
 | `ur5e` | MuJoCo Menagerie, `universal_robots_ur5e` | BSD-3-Clause | 0 mm | 26.7 mm |
 
 The axis offset is the distance between the joint axes of the generated model and of the source model at the zero pose.
@@ -73,7 +70,7 @@ Each file keeps the source data under `meta.source_joints`, and the tests compar
 The last column compares the centre of mass of each link, motors included, with the source link.
 
 The total mass of each robot equals the source model.
-For `go2` and `b2`, the inertia of a leg about each of its joint axes is 0.84 to 1.01 times the source's.
+With the knee motor on the knee, the inertia of a leg about its joint axes is 1.09 to 1.60 times the source's for `go2` and 0.97 to 1.96 times for `b2`.
 Spot uses 45 N·m for the hips and 115 N·m for the knees, from the URDF of the Spot SDK.
 
 ## Skins

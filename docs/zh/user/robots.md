@@ -42,28 +42,26 @@ layouts = [Design.load("asimpledog", preset=name) for name in Design.load("asimp
 然后把每个执行器换成[按峰值扭矩定尺寸的电机](motors.md)，把连杆换成圆杆。
 互为镜像的肢体合成一个模板，共用一组参数。
 
-电机放在哪里，由原模型各连杆的质量和质心决定：
+导入器把每台电机都放在它的关节上，再让各连杆的质量和质心与原模型一致：
 
-- 电机先按输出端面落在关节点上来放，一条腿的几根杆因此在同一个平面里。
+- 电机的输出端面落在关节点上，一条腿的几根杆因此在同一个平面里。
 - 电机沿关节轴移动（`motor_shift`），直到承载它的连杆的质心和原模型一致。
-- 原模型连杆的质心离关节轴远、又靠近上一个关节时，电机离开关节（`motor_at`）。
-  `go2`、`b2`、`mini_cheetah`、`spot`、`tron1` 的膝电机在大腿上端；
-  `g1` 的踝滚转、腕俯仰、腰滚转和腰俯仰电机装在再上一级的连杆上。
 - 剩下的差由连杆的 `com` 补上。
-- 电机加起来比原模型的连杆还重时，整台机器人的电机按 10 % 一档减轻。`g1` 的电机质量是按扭矩算出的 0.7 倍。
+- 原模型的连杆比装在它上面的电机部件还轻，或者质心仍然太靠近关节时，电机减轻。
+  `go2` 的膝电机是 0.50 kg，[按扭矩定尺寸的电机](motors.md)是 0.83 kg；实机上这台电机在大腿上端。
 
-`motor_shift`、`motor_at`、`com` 的写法见[机器人文件](robot-files.md)。
+`motor_shift`、`com` 的写法见[机器人文件](robot-files.md)。
 
 | 名字 | 原模型 | 原模型的许可证 | 轴位置最大偏差 | 连杆质心最大偏差 |
 | --- | --- | --- | --- | --- |
-| `go2` | MuJoCo Menagerie，`unitree_go2` | BSD-3-Clause | 0 mm | 0.1 mm |
-| `b2` | `unitreerobotics/unitree_mujoco` | BSD-3-Clause | 0 mm | 0 mm |
+| `go2` | MuJoCo Menagerie，`unitree_go2` | BSD-3-Clause | 0 mm | 0.6 mm |
+| `b2` | `unitreerobotics/unitree_mujoco` | BSD-3-Clause | 0 mm | 0.3 mm |
 | `anymal_b` | MuJoCo Menagerie，`anybotics_anymal_b` | BSD-3-Clause | 0 mm | 0 mm |
 | `anymal_c` | MuJoCo Menagerie，`anybotics_anymal_c` | BSD-3-Clause | 0 mm | 0 mm |
-| `mini_cheetah` | `Improbable-AI/rapid-locomotion-rl`（URDF） | MIT | 0 mm | 17.6 mm |
-| `spot` | MuJoCo Menagerie，`boston_dynamics_spot` | BSD-3-Clause | 0 mm | 0 mm |
-| `tron1` | `limxdynamics/robot-description`，`PF_TRON1A` | Apache-2.0 | 0 mm | 0.1 mm |
-| `g1` | MuJoCo Menagerie，`unitree_g1` | BSD-3-Clause | 0.03 mm | 20.7 mm |
+| `mini_cheetah` | `Improbable-AI/rapid-locomotion-rl`（URDF） | MIT | 0 mm | 37.6 mm |
+| `spot` | MuJoCo Menagerie，`boston_dynamics_spot` | BSD-3-Clause | 0 mm | 0.7 mm |
+| `tron1` | `limxdynamics/robot-description`，`PF_TRON1A` | Apache-2.0 | 0 mm | 1 mm |
+| `g1` | MuJoCo Menagerie，`unitree_g1` | BSD-3-Clause | 0.03 mm | 1 mm |
 | `ur5e` | MuJoCo Menagerie，`universal_robots_ur5e` | BSD-3-Clause | 0 mm | 26.7 mm |
 
 轴位置偏差指零位时生成模型和原模型各关节轴线之间的距离。
@@ -71,7 +69,7 @@ layouts = [Design.load("asimpledog", preset=name) for name in Design.load("asimp
 最后一列比的是每根连杆连同电机的质心和原模型连杆的质心。
 
 每台的总质量和原模型一致。
-`go2` 和 `b2` 的腿绕自身各关节轴的转动惯量是原模型的 0.84 到 1.01 倍。
+膝电机在膝关节上，腿绕自身各关节轴的转动惯量是原模型的 1.09 到 1.60 倍（`go2`）和 0.97 到 1.96 倍（`b2`）。
 Spot 的髋取 45 N·m、膝取 115 N·m，来自 Spot SDK 的 URDF。
 
 ## 外观包

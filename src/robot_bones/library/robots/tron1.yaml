@@ -10,7 +10,7 @@ meta:
   order: 30
   source: "limxdynamics/robot-description PF_TRON1A"
   license: "Apache-2.0"
-  compare: {mass_src: 18.233, ndof_src: 6, max_joint_err_mm: 0, max_axis_err_deg: 0, max_com_err_mm: 0.1}
+  compare: {mass_src: 18.233, ndof_src: 6, max_joint_err_mm: 0, max_axis_err_deg: 0, max_com_err_mm: 1}
   # A point on each joint axis and the axis direction at the source model's zero pose (base frame, mm), for checking
   source_joints:
     abad_L_Joint: [55.56, 105, -260.2, 1, 0, 0]
@@ -33,7 +33,8 @@ params:
   knee_L_Link_foot_z: {value: -259.8, min: -415.7, max: -129.9, desc: z offset of the foot centre from the knee_L_Joint axis, group: Leg}
   knee_L_Link_foot_r: {value: 32, min: 16, max: 64, desc: Radius of the foot ball, group: Leg}
 motors:
-  m80: {generic: {tau_peak: 80}}   # 6 joints
+  m80: {generic: {tau_peak: 80}}   # 4 joints
+  m80_896g: {generic: {tau_peak: 80, mass: 0.896}}   # 2 joints
 templates:
   leg:
       name: abad_L_Joint
@@ -45,33 +46,33 @@ templates:
       link:
         name: abad_L_Link
         mass: 0.26
-        com: [-9.8, 29.5, 3.2]
+        com: [-9.8, 30, 3.2]
         shape: {type: ball_rod, ball: false}
         children:
           - name: hip_L_Joint
             motor: m80
             out: [hip_L_x, hip_L_y, 0]
             z: [0, -1, 0]
-            motor_shift: -2.2
+            motor_shift: -2.1
             sign: -1
             range: [-58, 80]
             link:
               name: hip_L_Link
-              mass: 0.97
-              com: [-68, 6.5, -94.6]
+              mass: 1.373
+              com: [40, -18.8, 84.1]
               shape: {type: ball_rod, ball: false}
               children:
                 - name: knee_L_Joint
-                  motor: m80
-                  center: [knee_L_x, knee_L_y, knee_L_z]
+                  motor: m80_896g
+                  out: [knee_L_x, knee_L_y, knee_L_z]
                   z: [0, 1, 0]
-                  motor_at: [0, -100, 0]
+                  motor_shift: -56.3
                   sign: -1
                   range: [-50, 78]
                   link:
                     name: knee_L_Link
-                    mass: 0.468
-                    com: [34.2, 1.8, -49.9]
+                    mass: 0.378
+                    com: [42.3, 16, -61.6]
                     shape: {type: ball_rod, ball: false}
                     foot: {pos: [knee_L_Link_foot_x, 0, knee_L_Link_foot_z], r: knee_L_Link_foot_r, mass: 0.083}
 base:

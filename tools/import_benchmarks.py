@@ -30,10 +30,13 @@ ROBOTS = [
         source="MuJoCo Menagerie unitree_go2",
         license=BSD,
         description=(
-            "Unitree Go2, the small quadruped. Each leg has 3 joints. "
-            "The knee motor sits at the top of the thigh and drives the shank through a rod."
+            "Unitree Go2, the small quadruped. Each leg has 3 joints. On the robot the knee motor sits at the top "
+            "of the thigh and drives the shank through a rod; in this model it sits on the knee."
         ),
-        zh=dict(description="Unitree 小狗。每条腿 3 个关节，膝电机在大腿上端经连杆驱动小腿。"),
+        zh=dict(
+            description="Unitree 小狗。每条腿 3 个关节。实机的膝电机在大腿上端，经连杆驱动小腿；"
+            "这个模型里膝电机在膝关节上。"
+        ),
     ),
     dict(
         name="b2",

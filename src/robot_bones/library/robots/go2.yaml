@@ -1,15 +1,15 @@
 # Written by "bones import" from MuJoCo Menagerie unitree_go2. You can edit the parameters; importing again overwrites this file.
 name: go2
 label: Unitree Go2
-description: "Unitree Go2, the small quadruped. Each leg has 3 joints. The knee motor sits at the top of the thigh and drives the shank through a rod."
+description: "Unitree Go2, the small quadruped. Each leg has 3 joints. On the robot the knee motor sits at the top of the thigh and drives the shank through a rod; in this model it sits on the knee."
 zh:
-  description: Unitree 小狗。每条腿 3 个关节，膝电机在大腿上端经连杆驱动小腿。
+  description: Unitree 小狗。每条腿 3 个关节。实机的膝电机在大腿上端，经连杆驱动小腿；这个模型里膝电机在膝关节上。
 meta:
   kind: benchmark
   order: 20
   source: "MuJoCo Menagerie unitree_go2"
   license: "BSD-3-Clause"
-  compare: {mass_src: 15.206, ndof_src: 12, max_joint_err_mm: 0, max_axis_err_deg: 0, max_com_err_mm: 0.1}
+  compare: {mass_src: 15.206, ndof_src: 12, max_joint_err_mm: 0, max_axis_err_deg: 0, max_com_err_mm: 0.6}
   # A point on each joint axis and the axis direction at the source model's zero pose (base frame, mm), for checking
   source_joints:
     FL_hip_joint: [193.4, 46.5, 0, 1, 0, 0]
@@ -35,7 +35,7 @@ params:
   calf_foot_r: {value: 22, min: 11, max: 44, desc: Radius of the foot ball, group: Leg}
 motors:
   m24: {generic: {tau_peak: 23.7}}   # 8 joints
-  m45: {generic: {tau_peak: 45.43}}   # 4 joints
+  m45_502g: {generic: {tau_peak: 45.43, mass: 0.502}}   # 4 joints
 templates:
   leg:
       name: hip_joint
@@ -59,21 +59,21 @@ templates:
             init: 51.57
             link:
               name: thigh
-              mass: 0.269
-              com: [-16, -26.6, -140]
+              mass: 0.646
+              com: [-6.7, -16, 89.6]
               shape: {type: ball_rod, ball: false}
               children:
                 - name: calf_joint
-                  motor: m45
-                  center: [0, 0, calf_z]
+                  motor: m45_502g
+                  out: [0, 0, calf_z]
                   z: [0, 1, 0]
-                  motor_at: [0, -20.3, 0]
+                  motor_shift: -1.4
                   range: [-156, -48]
                   init: -103.13
                   link:
                     name: calf
-                    mass: 0.205
-                    com: [7.8, -0.7, -128.8]
+                    mass: 0.155
+                    com: [10.3, -0.1, -170.6]
                     shape: {type: ball_rod, ball: false}
                     foot: {pos: [calf_foot_x, 0, calf_foot_z], r: calf_foot_r, mass: 0.036}
 base:

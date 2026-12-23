@@ -114,9 +114,10 @@ This keeps the two sides equal: a design that someone edits by hand in Fusion ha
 ### Benchmark robots keep their axes, masses and centres of mass
 
 The importer takes joint axes, limits, and the mass and centre of mass of each link from a public model
-and replaces actuators and links with parametric ones. It moves each motor along its axis, or onto the link above,
-until the link has the centre of mass of the source link. A knee motor at the top of the thigh is thus a fact of the robot file,
-and the leg has the inertia of the real leg. The result is a robot with parameters that starts at the dimensions of the real robot.
+and replaces actuators and links with parametric ones. Every motor stays on its joint: a robot file describes joints,
+motors and links, and no drive between a motor and a joint. The importer slides each motor along its axis and centres
+the structure of each link until the link has the centre of mass of the source link.
+The result is a robot with parameters that starts at the dimensions of the real robot.
 
 ### The viewer has no build step
 

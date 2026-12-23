@@ -17,7 +17,7 @@ from pathlib import Path
 import mujoco
 import numpy as np
 
-from .motors import generic_mass, generic_motor
+from .motors import generic_motor
 from .spec import library_dirs
 from .texts import FOOT_RADIUS, foot_offset_desc, offset_desc
 
@@ -41,14 +41,13 @@ class Node:
         self.motor = ""
         self.foot = None  # (pos mm relative to the anchor, radius mm)
         self.mass = 0.0
-        # the source link: mass, centre of mass and the box around its shapes (mm, link frame)
+        # the source link: mass, centre of mass and the box around its shapes (mm, link frame), and its moment of
+        # inertia about the axis of its joint (kg m^2)
         self.src_mass, self.src_com, self.box = 0.0, np.zeros(3), (np.zeros(3), np.zeros(3))
+        self.src_spin = 0.0
         # where the motor of this joint sits (see ``import_model``)
-        self.mode = "direct"  # "direct": on the joint, or "remote": elsewhere, on the link ``on``
         self.zs = 0.0  # sign of the motor axis along the source axis; 0: the output points away from the root
-        self.shift = 0.0  # mm a direct motor is slid along its axis
-        self.at = None  # centre of a remote motor in the frame of the link that carries it, mm
-        self.on: Node | None = None  # the link that carries a remote motor; None: the parent link
+        self.shift = 0.0  # mm the motor is slid along its axis
         self.canon: Node | None = None  # for a mirrored copy of a limb: the same joint of the limb it copies
         self.S = np.ones(3)  # the reflection from that limb to this one
         self.twin: dict = {}  # id(node of that limb) -> node of this limb
@@ -243,6 +242,7 @@ def import_model(
     out_dir: Path | None = None,
     ignore=None,
     init=None,
+    motor_mass="source",
     verbose=False,
 ) -> Path:
     """Write ``robots/<name>.yaml`` (and ``skins/<name>.rgsk``) from the model at ``xml``.
@@ -252,6 +252,8 @@ def import_model(
     keyframe of the source is used. ``yaw`` turns the root frame about z so the robot faces +x.
     ``ignore`` is a regular expression of joint names to weld (grippers, for example).
     ``label`` and ``description`` are English; ``zh`` gives their Chinese texts as a dict with the same two keys.
+    Every motor sits on its joint. ``motor_mass="source"`` makes a motor lighter where its link would otherwise
+    balance nearer to the joint than the source link does; ``"torque"`` keeps the mass that the torque gives.
     """
     m = load_source(xml)
     d = mujoco.MjData(m)
@@ -367,6 +369,7 @@ def import_model(
             a += "b"
         alias[t] = a
     motors = {a: generic_motor(a, t) for t, a in alias.items()}
+    lighter = {}  # (peak torque, mass) -> alias of a motor that is lighter than the trend says, see ``lighten``
     for n in nodes:
         n.motor = alias[round(n.tau, 2)]
 
@@ -408,12 +411,19 @@ def import_model(
                 c[2] = geom_low(g) + r
             n.foot = (loc(c) - n.anchor, r * 1000.0)
 
-    # ---- what the source says about each link: mass, centre of mass, and the box around its shapes ----
+    # ---- what the source says about each link: mass, centre of mass, inertia about its joint axis, and the box
+    # around its shapes ----
     for n in nodes + [base]:
         ms = [float(m.body_mass[b]) for b in n.bodies]
         n.src_mass = float(sum(ms))
         if n.src_mass > 0:
             n.src_com = sum(w * loc(d.xipos[b]) for w, b in zip(ms, n.bodies, strict=True)) / n.src_mass - n.anchor
+        if n is not base:
+            for w, b in zip(ms, n.bodies, strict=True):
+                R = R0.T @ d.ximat[b].reshape(3, 3)
+                r = (loc(d.xipos[b]) - n.anchor) / 1000.0
+                r = r - n.axis * float(np.dot(r, n.axis))
+                n.src_spin += float(n.axis @ R @ np.diag(m.body_inertia[b]) @ R.T @ n.axis) + w * float(np.dot(r, r))
         pts = [np.zeros(3)] + [c.anchor - n.anchor for c in n.children]
         if n.foot:
             pts.append(n.foot[0])
@@ -429,18 +439,14 @@ def import_model(
         n.box = (np.min(pts, axis=0), np.max(pts, axis=0))
 
     # ---- where each motor sits ----
-    # A motor starts on its joint with the output face on the joint point, so that the rods of a leg lie in one
-    # plane. Then the source decides: a motor that a link is too light to carry moves to the link above and drives
-    # its joint from there, and the one motor of a link (or its remote motors together) moves until the link's
-    # centre of mass is the source's. A motor that would have to leave its joint axis for that becomes a remote one.
+    # A motor sits on its joint, with the output face on the joint point, so that the rods of a leg lie in one
+    # plane. The one motor of a link then slides along its axis until the link's centre of mass is as near the
+    # source's as a slide along that axis brings it.
     def par(n: Node):
         return n.parent if n.parent is not None else base
 
-    def carrier(n: Node):
-        return n.on if n.on is not None else par(n)
-
     def carried(link: Node):
-        return [c for c in nodes if carrier(c) is link]
+        return [c for c in nodes if par(c) is link]
 
     def mmass(n: Node):
         return float(motors[n.motor].properties["mass"])
@@ -448,9 +454,6 @@ def import_model(
     def foot_mass(n: Node):
         """A solid ball at 1200 kg/m^3, and not more than 15 % of the link it is on."""
         return min(1200.0 * 4 / 3 * math.pi * (n.foot[1] / 1000.0) ** 3, 0.15 * n.src_mass)
-
-    def mmass_of(a: str):
-        return float(motors[a].properties["mass"])
 
     def mdia(n: Node):
         return float(motors[n.motor].geometry["d_body"])
@@ -464,18 +467,16 @@ def import_model(
 
     def centre(c: Node):
         """Centre of the motor of joint ``c`` in the frame of the link that carries it, mm."""
-        if c.mode == "remote":
-            return c.at
         z, _s = motor_z(c)
         return c.anchor - par(c).anchor + z * (c.shift - motors[c.motor].total_len / 2.0)
 
     def added(n: Node):
         """Mass of the motor parts and the foot on link ``n``; the rest of the source mass is its structure."""
         a = 0.0
-        if n is not base and n.mode == "direct":
+        if n is not base:
             a += mmass(n) * rfrac(n)
         for c in carried(n):
-            a += mmass(c) * (1.0 if c.mode == "remote" else 1.0 - rfrac(c))
+            a += mmass(c) * (1.0 - rfrac(c))
         if n.foot:
             a += foot_mass(n)
         return a
@@ -486,9 +487,7 @@ def import_model(
             nc = nb.canon
             if nc is None:
                 continue
-            nb.mode, nb.shift = nc.mode, nc.shift
-            nb.at = None if nc.at is None else nb.S * nc.at
-            nb.on = None if nc.on is None else nb.twin.get(id(nc.on), nc.on)
+            nb.motor, nb.shift = nc.motor, nc.shift
             nb.zs = 1.0 if float(np.dot(nb.S * motor_z(nc)[0], nb.axis)) >= 0 else -1.0
             nb.com = None if nc.com is None else nb.S * nc.com
         for n in nodes + [base]:
@@ -497,32 +496,83 @@ def import_model(
     def clamp(p, link: Node):
         return np.minimum(np.maximum(p, link.box[0]), link.box[1])
 
-    def lift_motors() -> bool:
-        """Move the motors a link cannot carry to the link above (leaves first). False if a link, in the end the
-        root, is left with more motor than it weighs."""
-        ok = True
-        for n in reversed(nodes):
+    def lighten():
+        """The source can make a link lighter than the motor parts that the joints put on it: the rotor of its own
+        motor and the stators of the motors it carries. The motors on such a link all get lighter by one factor,
+        until they are 0.9 of what the link weighs without its foot. Leaves first, so that a motor made lighter
+        there counts for the link above. Returns the joints whose motor changed."""
+        changed = []
+        for n in list(reversed(nodes)) + [base]:
             if n.canon is not None:
                 continue
-            while n.src_mass - added(n) < 0.002:
-                here = carried(n)
-                if here:
-                    c = max(here, key=mmass)  # the heaviest: a motor of the next joint, or one lifted to here before
-                    c.at = 0.5 * (n.anchor - par(n).anchor)  # half-way along the link above, for a start
-                    c.on = par(n)
-                elif n.mode == "direct":
-                    c = n  # its own motor keeps its place on the link above and takes its output flange back
-                    c.at = centre(n)
-                else:
-                    ok = False
-                    break
-                c.mode, c.shift = "remote", 0.0
-                settle()
-        return ok and base.src_mass - added(base) >= 0.002
+            foot = foot_mass(n) if n.foot else 0.0
+            load, room = added(n) - foot, 0.9 * n.src_mass - foot
+            if n.src_mass <= 0 or load <= room:
+                continue
+            mine = {id(c.canon or c): (c.canon or c) for c in ([] if n is base else [n]) + carried(n)}
+            for c in mine.values():
+                weigh(c, mmass(c) * room / load)
+                changed.append(c.name)
+            settle()
+        return sorted(set(changed))
+
+    def weigh(c: Node, kg: float):
+        """Give joint ``c`` a motor of its peak torque that weighs ``kg`` (not less than 5 g)."""
+        t, kg = round(c.tau, 2), max(round(kg, 3), 0.005)
+        if (t, kg) not in lighter:
+            a = f"{alias[t]}_{int(round(kg * 1000))}g"
+            lighter[(t, kg)], motors[a] = a, generic_motor(a, t, mass=kg)
+        c.motor = lighter[(t, kg)]
+
+    def centre_structures():
+        """What the motors could not explain is the structure's: every link says where its own mass is centred,
+        inside the box around the source link."""
+        for n in nodes + [base]:
+            n.com = None
+        settle()
+        got = measure(render()[0])
+        for n in nodes + [base]:
+            if n.canon is not None or n.src_mass <= 0:
+                continue
+            mass, com, own_mass, own_com = got[n.link][:4]
+            if own_mass < 0.01:
+                continue
+            want = clamp(own_com + (n.src_com - com) * mass / own_mass, n)
+            if float(np.linalg.norm(want - own_com)) > 0.5:
+                n.com = want
+        settle()
+
+    def fit_masses() -> list:
+        """One round for the links that the source builds with their motor away from the joint. Here every motor
+        sits on its joint, so such a link balances too near that joint, even with its structure centred as far the
+        other way as the box lets it be. The one motor the link carries then gets lighter: mass goes from its
+        stator into the structure, until the link's centre of mass is the source's. Returns the joints whose motor
+        changed."""
+        got = measure(render()[0])
+        changed = []
+        for n in nodes:
+            if n.canon is not None or n.src_mass <= 0:
+                continue
+            mine = [c for c in carried(n) if c.canon is None]
+            mass, com, own_mass, own_com = got[n.link][:4]
+            if len(mine) != 1 or len(carried(n)) != 1 or own_mass < 0.002:
+                continue
+            c = mine[0]
+            left = (n.src_com - com) * mass  # first moment that is still missing, kg mm
+            if float(np.linalg.norm(left)) < mass:  # the centre of mass is within 1 mm
+                continue
+            arm = (own_com if n.com is None else n.com) - centre(c)  # from the motor to the structure's centre
+            less = float(np.dot(left, arm)) / max(float(np.dot(arm, arm)), 1e-9)  # kg to take out of the stator
+            if less < 0.002 or mmass(c) <= 0.005:
+                continue
+            weigh(c, mmass(c) - less / (1.0 - rfrac(c)))
+            changed.append(c.name)
+        settle()
+        return changed
 
     def measure(text):
-        """Of every link of the robot that ``text`` describes: mass (kg), centre of mass (mm, link frame), and the
-        same two for its structure alone."""
+        """Of every link of the robot that ``text`` describes: mass (kg), centre of mass (mm, link frame), the same
+        two for its structure alone, and the link's moment of inertia about the axis of its joint (kg m^2)."""
         import tempfile
 
         from .mjcf import build
@@ -535,55 +585,44 @@ def import_model(
             robot = resolve(load_spec(f))
             bm = build(robot, scene=False, floating=False).model
         own = {link.name: mass_centre(link.mass_prims) for link in robot.links()}  # the structure by itself
-        return {
-            bm.body(i).name: (float(bm.body_mass[i]), bm.body_ipos[i] * 1000.0, *own[bm.body(i).name])
-            for i in range(1, bm.nbody)
-        }
+        out = {}
+        for i in range(1, bm.nbody):
+            spin, j = 0.0, int(bm.body_jntadr[i])
+            if j >= 0 and bm.jnt_type[j] == mujoco.mjtJoint.mjJNT_HINGE:
+                u, R = bm.jnt_axis[j], np.zeros(9)
+                mujoco.mju_quat2Mat(R, bm.body_iquat[i])
+                R = R.reshape(3, 3)
+                r = bm.body_ipos[i] - bm.jnt_pos[j]
+                r = r - u * float(np.dot(r, u))
+                spin = float(u @ R @ np.diag(bm.body_inertia[i]) @ R.T @ u)
+                spin += float(bm.body_mass[i]) * float(np.dot(r, r))
+            name_i = bm.body(i).name
+            out[name_i] = (float(bm.body_mass[i]), bm.body_ipos[i] * 1000.0, *own[name_i], spin)
+        return out
 
-    def follow_com(text, convert: bool) -> float:
-        """One round: move the free motors of every link towards the source's centre of mass. Returns the largest
-        move, mm. With ``convert`` the motors stay where they are and those that the centre of mass wants away from
-        their joint become remote motors; the return value is then the number of them."""
+    def follow_com(text) -> float:
+        """One round: slide the one motor of every link along its axis towards the source's centre of mass.
+        Returns the largest move, mm."""
         got = measure(text)
         moved = 0.0
         for n in nodes:
             if n.canon is not None or n.src_mass <= 0:
                 continue
-            mass, com, own_mass = got[n.link][:3]
-            err = (n.src_com - com) * mass
+            mass, com = got[n.link][:2]
             mine = [c for c in carried(n) if c.canon is None]
-            remote = [c for c in mine if c.mode == "remote"]
-            if remote and not convert:
-                delta = err / sum(mmass(c) for c in remote)
-                for c in remote:
-                    new = clamp(c.at + delta, n)
-                    moved = max(moved, float(np.linalg.norm(new - c.at)))
-                    c.at = new
-            elif not remote and len(mine) == 1 and len(carried(n)) == 1:
-                c = mine[0]
-                z, _s = motor_z(c)
-                stator = mmass(c) * (1.0 - rfrac(c))
-                delta = err / stator
-                along = float(np.dot(delta, z))
-                if convert:
-                    # A motor becomes a remote one if the centre of mass wants it off its joint axis by more than
-                    # 0.6 of its diameter, in the half of the link next to the joint above, and if the motor is not
-                    # a small part of the link (then the centre of mass says little about the motor).
-                    want, joint = centre(c) + delta, c.anchor - n.anchor
-                    far = float(np.linalg.norm(delta - along * z)) > 0.6 * mdia(c)
-                    up = float(np.dot(want, joint)) < 0.5 * float(np.dot(joint, joint))
-                    if far and up and stator >= 0.5 * own_mass:
-                        c.at = clamp(want, n)
-                        c.mode, c.shift, moved = "remote", 0.0, moved + 1
-                    continue
-                here = centre(c)
-                step = float(np.dot(clamp(here + along * z, n) - here, z))
-                c.shift += step
-                moved = max(moved, abs(step))
-                t = c.shift - motors[c.motor].total_len / 2.0  # the motor centre, from the joint point along z
-                if t > 0:  # the centre is past the joint point: turn the motor round so its output faces the joint
-                    c.zs = -motor_z(c)[1]
-                    c.shift = motors[c.motor].total_len / 2.0 - t
+            if len(mine) != 1 or len(carried(n)) != 1:
+                continue
+            c = mine[0]
+            z, _s = motor_z(c)
+            along = float(np.dot((n.src_com - com) * mass, z)) / (mmass(c) * (1.0 - rfrac(c)))
+            here = centre(c)
+            step = float(np.dot(clamp(here + along * z, n) - here, z))
+            c.shift += step
+            moved = max(moved, abs(step))
+            t = c.shift - motors[c.motor].total_len / 2.0  # the motor centre, from the joint point along z
+            if t > 0:  # the centre is past the joint point: turn the motor round so its output faces the joint
+                c.zs = -motor_z(c)[1]
+                c.shift = motors[c.motor].total_len / 2.0 - t
         settle()
         return moved
 
@@ -591,7 +630,7 @@ def import_model(
         """Slide back the motors that were not placed by a centre of mass (several on one link, the root) where the
         next link carries a motor on their output face."""
         for n in nodes:
-            if n.canon is not None or n.mode != "direct":
+            if n.canon is not None:
                 continue
             p = par(n)
             if p is not base and len(carried(p)) == 1:
@@ -653,17 +692,10 @@ def import_model(
             pad = "  " * ind
             lines.append(f"{pad}- name: {jn_}")
             lines.append(f"{pad}  motor: {n.motor}")
-            if n.mode == "remote":
-                lines.append(f"{pad}  center: [{', '.join(comps)}]")
-                lines.append(f"{pad}  z: {_vec(z)}")
-                lines.append(f"{pad}  motor_at: [{', '.join(_n(x, 1) for x in n.at)}]")
-                if n.on is not None and n.on is not par(n):
-                    lines.append(f"{pad}  motor_on: {strip(n.on.link)}")
-            else:
-                lines.append(f"{pad}  out: [{', '.join(comps)}]")
-                lines.append(f"{pad}  z: {_vec(z)}")
-                if abs(n.shift) > 0.05:
-                    lines.append(f"{pad}  motor_shift: {shift_text(n, z, comps)}")
+            lines.append(f"{pad}  out: [{', '.join(comps)}]")
+            lines.append(f"{pad}  z: {_vec(z)}")
+            if abs(n.shift) > 0.05:
+                lines.append(f"{pad}  motor_shift: {shift_text(n, z, comps)}")
             if s < 0:
                 lines.append(f"{pad}  sign: -1")
             if n.range is not None:
@@ -839,10 +871,12 @@ def import_model(
             fields = f"value: {_n(v, 2)}, min: {_n(lo, 1)}, max: {_n(hi, 1)}, desc: {desc}, group: {group}"
             out.append(f"  {p + ':':{w + 1}s} {{{fields}}}")
         out.append("motors:")
-        for t, a in alias.items():
+        listed = [(t, None, a) for t, a in alias.items()] + [(t, kg, a) for (t, kg), a in lighter.items()]
+        for t, kg, a in sorted(listed, key=lambda e: (e[0], -(e[1] or 1e9))):
             users = sum(1 for n in nodes if n.motor == a)
-            given = "" if motors[a].properties["mass"] == generic_mass(t) else f", mass: {_n(mmass_of(a), 3)}"
-            out.append(f"  {a}: {{generic: {{tau_peak: {_n(t, 2)}{given}}}}}   # {users} joints")
+            if users:
+                given = "" if kg is None else f", mass: {_n(kg, 3)}"
+                out.append(f"  {a}: {{generic: {{tau_peak: {_n(t, 2)}{given}}}}}   # {users} joints")
         if any(v for v in templates.values()):
             out.append("templates:")
             for tn, tl in templates.items():
@@ -867,49 +901,34 @@ def import_model(
         return "\n".join(out) + "\n", compare_line, src_mass
 
     text, compare_line, src_mass = render()  # this first pass also finds the mirrored limbs
-    # Motors as heavy as the trend says may weigh more than the links that carry them. Then all motors of this robot
-    # are made lighter, in steps of a tenth, until the links can carry them.
-    for scale in (1.0, 0.9, 0.8, 0.7, 0.6, 0.5, 0.4, 0.3):
-        for t, a in alias.items():
-            motors[a] = generic_motor(a, t, mass=None if scale == 1.0 else scale * generic_mass(t))
-        for n in nodes:
-            n.mode, n.shift, n.at, n.on, n.zs = "direct", 0.0, None, None, 0.0
-        settle()
-        if lift_motors():
-            break
-    if scale < 1.0:
-        notes.append(f"motors {scale:g} times as heavy as the trend, so that the links can carry them")
+    settle()
+    lightened = lighten()
+    if lightened:
+        notes.append(f"lighter motors on {len(lightened)} joints, so that their links weigh what the source says")
 
-    def converge():
-        for _ in range(12):
-            if follow_com(render()[0], False) < 0.2:
+    def slide():
+        for _ in range(12):  # every motor on its joint, slid along its axis
+            if follow_com(render()[0]) < 0.2:
                 break
 
-    converge()  # every motor on its joint, slid along its axis
-    if follow_com(render()[0], True):
-        converge()  # the remote ones find their place
+    slide()
+    centre_structures()
+    if motor_mass == "source":
+        fitted = set()
+        for _ in range(12):
+            now = fit_masses()
+            if not now:
+                break
+            fitted.update(now)
+            for n in nodes + [base]:
+                n.com = None
+            settle()
+            slide()
+            centre_structures()
+        if fitted:
+            notes.append(f"lighter motors on {len(fitted)} joints, so that their links balance where the source's do")
     make_room()
-    for n in nodes:  # a remote motor that ended within its diameter of the axis of the joint above goes onto it
-        link = carrier(n)
-        if n.canon is None and n.mode == "remote" and link is not base and link.mode == "direct":
-            u = motor_z(link)[0]
-            off = n.at - u * float(np.dot(n.at, u))
-            if abs(float(np.dot(motor_z(n)[0], u))) > 0.9 and np.linalg.norm(off) < mdia(n):
-                n.at = n.at - off
-    settle()
-    # What the motors could not explain is the structure's: every link says where its own mass is centred.
-    text, compare_line, src_mass = render()
-    got = measure(text)
-    for n in nodes + [base]:
-        if n.canon is not None or n.src_mass <= 0:
-            continue
-        mass, com, own_mass, own_com = got[n.link]
-        if own_mass < 0.01:
-            continue
-        want = clamp(own_com + (n.src_com - com) * mass / own_mass, n)
-        if float(np.linalg.norm(want - own_com)) > 0.5:
-            n.com = want
-    settle()
+    centre_structures()
     text, compare_line, src_mass = render()
     got = measure(text)
     errs = {n.link: float(np.linalg.norm(got[n.link][1] - n.src_com)) for n in nodes + [base] if n.src_mass > 0}
@@ -917,11 +936,11 @@ def import_model(
     com_err = max(errs[n.link] for n in nodes + [base] if n.canon is None and n.link in errs)
     if verbose:
         for n in nodes + [base]:
-            where = "" if n is base else f"  motor {n.mode} on {carrier(n).link}"
+            where = ""
+            if n is not base:
+                spin = got[n.link][4] / n.src_spin if n.src_spin > 0 else 0.0
+                where = f", inertia about its joint {spin:4.2f} of the source's, motor {n.motor} slid {n.shift:6.1f} mm"
             print(f"    {n.link:26s} {n.src_mass:7.3f} kg  centre of mass off by {errs.get(n.link, 0):5.1f} mm{where}")
-    for n in nodes:
-        if n.mode == "remote":
-            notes.append(f"the motor of {n.name} sits on {carrier(n).link}")
 
     path = Path(out_dir or library_dirs("robots")[0]) / f"{name}.yaml"
     path.parent.mkdir(parents=True, exist_ok=True)

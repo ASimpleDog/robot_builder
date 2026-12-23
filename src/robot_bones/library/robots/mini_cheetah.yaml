@@ -9,7 +9,7 @@ meta:
   order: 24
   source: "Improbable-AI/rapid-locomotion-rl mini_cheetah.urdf"
   license: "MIT"
-  compare: {mass_src: 12.393, ndof_src: 12, max_joint_err_mm: 0, max_axis_err_deg: 0, max_com_err_mm: 17.6}
+  compare: {mass_src: 12.393, ndof_src: 12, max_joint_err_mm: 0, max_axis_err_deg: 0, max_com_err_mm: 37.6}
   # A point on each joint axis and the axis direction at the source model's zero pose (base frame, mm), for checking
   source_joints:
     FR_hip_joint: [190, -49, 0, 1, 0, 0]
@@ -36,7 +36,7 @@ params:
   calf_foot_r: {value: 20, min: 10, max: 40, desc: Radius of the foot ball, group: Leg}
 motors:
   m18: {generic: {tau_peak: 18}}   # 8 joints
-  m26: {generic: {tau_peak: 26}}   # 4 joints
+  m26_67g: {generic: {tau_peak: 26, mass: 0.067}}   # 4 joints
 templates:
   leg:
       name: hip_joint
@@ -60,22 +60,21 @@ templates:
             init: -46
             link:
               name: thigh
-              mass: 0.017
-              com: [0, 7.5, -209]
+              mass: 0.529
+              com: [0, 7.5, -0.1]
               shape: {type: ball_rod, ball: false}
               children:
                 - name: calf_joint
-                  motor: m26
-                  center: [0, 0, calf_z]
-                  z: [0, 1, 0]
-                  motor_at: [0, 7.5, 0]
-                  sign: -1
+                  motor: m26_67g
+                  out: [0, 0, calf_z]
+                  z: [0, -1, 0]
+                  motor_shift: 4.5
                   range: [-148.97, 148.97]
                   init: 92
                   link:
                     name: calf
-                    mass: 0.054
-                    com: [0, -0.2, -193.3]
+                    mass: 0.048
+                    com: [0, 0.3, -193.3]
                     shape: {type: ball_rod, ball: false}
                     foot: {pos: [calf_foot_x, calf_foot_y, calf_foot_z], r: calf_foot_r, mass: 0.01}
 base:
@@ -85,5 +84,5 @@ base:
   children:
     - {use: leg, prefix: FL_}
     - {use: leg, prefix: RL_, reflect: [-1, 1, 1], joints: {hip_joint: {sign: -1}}}
-    - {use: leg, prefix: FR_, reflect: [1, -1, 1], joints: {thigh_joint: {sign: 1}, calf_joint: {sign: 1}}}
-    - {use: leg, prefix: RR_, reflect: [-1, -1, 1], joints: {hip_joint: {sign: -1}, thigh_joint: {sign: 1}, calf_joint: {sign: 1}}}
+    - {use: leg, prefix: FR_, reflect: [1, -1, 1], joints: {thigh_joint: {sign: 1}, calf_joint: {sign: -1}}}
+    - {use: leg, prefix: RR_, reflect: [-1, -1, 1], joints: {hip_joint: {sign: -1}, thigh_joint: {sign: 1}, calf_joint: {sign: -1}}}
