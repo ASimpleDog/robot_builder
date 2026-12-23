@@ -95,7 +95,15 @@ def pack_bytes(name: str, links: dict, meshes: list, meta: dict | None = None) -
 
 
 def load_pack(name: str):
-    data = read_pack(name)
+    return _unpack(read_pack(name))
+
+
+def load_motor_pack(name: str):
+    """The appearance mesh of a motor as ``(manifest, meshes)``, like :func:`load_pack`."""
+    return _unpack(read_motor_pack(name))
+
+
+def _unpack(data: bytes | None):
     if data is None:
         return None, None
     assert data[:4] == MAGIC, "not a skin pack"
@@ -111,6 +119,31 @@ def load_pack(name: str):
         )
         meshes.append({"name": e["name"], "verts": v, "faces": f})
     return manifest, meshes
+
+
+def motor_pack_path(name: str) -> Path:
+    """Where the appearance mesh of a motor is, or where a new one is written."""
+    return library_file("motor_skins", f"{name}.rgsk") or library_dirs("motor_skins")[0] / f"{name}.rgsk"
+
+
+def has_motor_skin(name: str) -> bool:
+    return motor_pack_path(name).is_file()
+
+
+def read_motor_pack(name: str) -> bytes | None:
+    p = motor_pack_path(name)
+    return p.read_bytes() if p.is_file() else None
+
+
+def write_motor_pack(name: str, verts, faces, rgba, meta: dict | None = None) -> Path:
+    """Write the appearance mesh of a motor: one mesh in the motor frame (origin at the centre of the mounting
+    face, +z towards the output, +x towards the cable outlet), ``verts`` (nv, 3) in metres. The pack has the
+    format of a robot skin with the one link ``motor``."""
+    p = library_dirs("motor_skins")[0] / f"{name}.rgsk"
+    p.parent.mkdir(parents=True, exist_ok=True)
+    links = {"motor": [{"mesh": 0, "pos": [0, 0, 0], "quat": [1, 0, 0, 0], "rgba": [float(c) for c in rgba]}]}
+    p.write_bytes(pack_bytes(name, links, [{"name": name, "verts": verts, "faces": faces}], meta))
+    return p
 
 
 def _write_obj(path: Path, m: dict):

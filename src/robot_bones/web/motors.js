@@ -2,7 +2,7 @@
 // and sorted, and the selected motor gets a sheet: a view to turn, a side view with its dimensions, and its values.
 import * as T from './lib/three-bundle.js';
 import { LANG, localize, setLanguage, tr, translatePage } from './i18n.js';
-import { BLUE, INK, ROLE_MAT } from './viewer.js';
+import { BLUE, INK, ROLE_MAT, parseSkin } from './viewer.js';
 
 const { OrbitControls, RoomEnvironment } = T;
 const ST = window.__STATIC__ || null;
@@ -49,7 +49,10 @@ const GEOM = [
   ['d_body', tr('壳体直径')], ['h_body', tr('壳体高度')], ['d_back', tr('背部凸起直径')], ['h_back', tr('背部凸起高度')],
   ['d_flange', tr('输出法兰直径')], ['h_flange', tr('法兰凸出安装面')],
 ];
-const S = { motors: [], usedBy: {}, robots: new Map(), pics: null, turner: null, sel: null, q: '', tau: '', mass: '', dia: '', vendor: '', sort: 'tau_peak', down: false };
+// how a motor with a mesh of the maker's model is drawn: the three cylinders, the mesh inside them, or the mesh alone
+const LOOKS = [['plain', tr('简化')], ['both', tr('叠加')], ['real', tr('真实')]];
+const S = { motors: [], usedBy: {}, robots: new Map(), pics: null, turner: null, sel: null, q: '', tau: '', mass: '', dia: '', vendor: '', sort: 'tau_peak', down: false,
+  look: LOOKS.some((x) => x[0] === localStorage.getItem('bones-motor-look')) ? localStorage.getItem('bones-motor-look') : 'both', meshes: new Map() };
 
 // ---------------------------------------------------------------- the motor in 3D
 const material = (role) => {
@@ -57,17 +60,49 @@ const material = (role) => {
   return new T.MeshStandardMaterial({ color: d.color, metalness: d.metalness ?? 0, roughness: d.roughness ?? 0.6, emissive: d.emissive ?? 0, emissiveIntensity: d.emissiveIntensity ?? 0 });
 };
 
+// The mesh of the maker's model, in the motor frame and in metres. One download for each motor; null without one.
+function meshOf(m) {
+  const name = m.file || m.name;
+  if (!m.has_skin) return Promise.resolve(null);
+  if (!S.meshes.has(name)) {
+    const url = ST ? `${ST.base}motor_skin_${name}.bin` : `/api/motor_skin?name=${encodeURIComponent(name)}`;
+    const p = fetch(url).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status))))).then((buf) => {
+      const pack = parseSkin(buf), c = pack.manifest.links.motor[0].rgba;
+      const geo = pack.geos[0].scale(1000, 1000, 1000);
+      geo.computeBoundingSphere();
+      return { geo, color: new T.Color(c[0], c[1], c[2]) };
+    });
+    p.catch(() => S.meshes.delete(name));
+    S.meshes.set(name, p);
+  }
+  return S.meshes.get(name).catch(() => null);
+}
+
 // A motor in its own frame, in mm: the origin is the centre of the mounting face, z is the axis towards the output and
 // x points to the cable outlet. The outlet and the two marks have the sizes that shapes.py gives them.
-function motorModel(m, points = false) {
+// With `real`, the mesh of the maker's model, the look decides: the cylinders alone ('plain'), the mesh inside clear
+// cylinders ('both') or the mesh alone ('real').
+function motorModel(m, points = false, real = null, look = 'plain') {
   const g = m.geometry, d = g.d_body, model = new T.Group();
-  const edge = new T.LineBasicMaterial({ color: INK, transparent: true, opacity: 0.4 });
+  if (!real) look = 'plain';
+  const clear = look === 'both';
+  const edge = new T.LineBasicMaterial({ color: INK, transparent: true, opacity: clear ? 0.55 : 0.4 });
   const add = (geo, role, x, z) => {
-    const mesh = new T.Mesh(geo, material(role));
+    if (look === 'real') { geo.dispose(); return; }
+    const mat = material(role);
+    // a clear cylinder lies on the faces of the real motor in places: the offset keeps the two from flickering
+    if (clear) Object.assign(mat, { transparent: true, opacity: 0.2, depthWrite: false, roughness: 0.35, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    const mesh = new T.Mesh(geo, mat);
     mesh.position.set(x, 0, z);
+    mesh.renderOrder = clear ? 2 : 0;
     mesh.add(new T.LineSegments(new T.EdgesGeometry(geo, 30), edge));
     model.add(mesh);
   };
+  if (real && look !== 'plain') {   // the geometry is shared by every picture of this motor: dispose() leaves it alone
+    const mesh = new T.Mesh(real.geo, new T.MeshStandardMaterial({ color: real.color, metalness: 0.45, roughness: 0.5 }));
+    mesh.userData.shared = true;
+    model.add(mesh);
+  }
   const cylinder = (dm, hgt, role, z) => { if (dm > 0 && hgt > 0) add(new T.CylinderGeometry(dm / 2, dm / 2, hgt, 72).rotateX(Math.PI / 2), role, 0, z); };
   cylinder(g.d_body, g.h_body, 'stator', -g.h_body / 2);
   cylinder(g.d_back, g.h_back, 'back', -g.h_body - g.h_back / 2);
@@ -96,7 +131,7 @@ function motorModel(m, points = false) {
   return model;
 }
 function dispose(model) {
-  model.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); });
+  model.traverse((o) => { if (!o.userData.shared) o.geometry?.dispose(); o.material?.dispose(); });
   model.removeFromParent();
 }
 function stage(renderer) {
@@ -113,9 +148,9 @@ function stage(renderer) {
 }
 const EYE = (() => { const az = 0.72, el = 0.36; return new T.Vector3(Math.cos(el) * Math.cos(az), -Math.cos(el) * Math.sin(az), Math.sin(el)); })();
 
-// One picture per motor, all with the same camera, so that a larger motor is larger in its card.
-function pictures(motors) {
-  const R = Math.max(...motors.map((m) => m.derived.envelope_radius)) * 1.2, w = 320, hgt = 240;   // room for the cable outlet
+// The pictures of the cards, all with the same camera, so that a larger motor is larger in its card.
+function painter() {
+  const R = Math.max(...S.motors.map((m) => m.derived.envelope_radius)) * 1.2, w = 320, hgt = 240;   // room for the cable outlet
   const renderer = new T.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
   renderer.setPixelRatio(2);
   renderer.setSize(w, hgt, false);
@@ -123,17 +158,48 @@ function pictures(motors) {
   cam.up.set(0, 0, 1);
   cam.position.copy(EYE).multiplyScalar(2000);
   cam.lookAt(0, 0, 0);
-  const out = new Map();
-  for (const m of motors) {
-    const model = motorModel(m);
-    scene.add(model);
-    renderer.render(scene, cam);
-    out.set(m.name, renderer.domElement.toDataURL('image/webp', 0.9));
-    dispose(model);
-  }
-  renderer.dispose();
-  renderer.forceContextLoss();
+  return {
+    paint(m, real = null, look = 'plain') {
+      const model = motorModel(m, false, real, look);
+      scene.add(model);
+      renderer.render(scene, cam);
+      const url = renderer.domElement.toDataURL('image/webp', 0.9);
+      dispose(model);
+      return url;
+    },
+    close() { renderer.dispose(); renderer.forceContextLoss(); },
+  };
+}
+// One picture of the three cylinders for each motor, drawn at once.
+function pictures(motors) {
+  const p = painter(), out = new Map(motors.map((m) => [m.name, p.paint(m)]));
+  p.close();
   return out;
+}
+// The pictures with the maker's model come one at a time, as the meshes arrive, and replace the ones on the cards.
+const REAL = { both: new Map(), real: new Map() };
+const picOf = (m) => REAL[S.look]?.get(m.name) || S.pics?.get(m.name);
+async function realPictures() {
+  const look = S.look;
+  if (!S.pics || look === 'plain') return;
+  let p = null;
+  for (const m of S.motors.filter((x) => x.has_skin && !REAL[look].has(x.name))) {
+    const real = await meshOf(m);
+    if (S.look !== look) break;
+    if (!real || REAL[look].has(m.name)) continue;
+    try { p ??= painter(); } catch { break; }
+    REAL[look].set(m.name, p.paint(m, real, look));
+    const img = document.querySelector(`.mcard[data-motor="${CSS.escape(m.name)}"] img`);
+    if (img) img.src = REAL[look].get(m.name);
+  }
+  p?.close();
+}
+function setLook(look) {
+  S.look = look;
+  try { localStorage.setItem('bones-motor-look', look); } catch { /* private mode */ }
+  renderList();
+  renderSheet();
+  realPictures();
 }
 
 // The view of the sheet: the selected motor, which a drag turns. It draws only when something changes.
@@ -151,15 +217,27 @@ class Turner {
     this.controls.addEventListener('change', () => this.draw());
     new ResizeObserver(() => this.fit()).observe(host);
   }
-  show(m) {
-    if (this.model) dispose(this.model);
-    this.scene.add(this.model = motorModel(m, true));
-    const far = m.derived.envelope_radius / Math.sin(T.MathUtils.degToRad(this.cam.fov / 2)) * 1.12;
-    this.cam.position.copy(EYE).multiplyScalar(far);
-    Object.assign(this.controls, { minDistance: far * 0.55, maxDistance: far * 2.4 });
-    this.controls.target.set(0, 0, 0);
-    this.controls.update();
+  // The cylinders are there at once; the maker's model joins them when it has arrived. The camera keeps its place
+  // while the look of one motor changes.
+  show(m, look) {
+    const same = this.motor === m.name;
+    this.motor = m.name;
+    this.look = look;
+    const put = (real) => {
+      if (this.model) dispose(this.model);
+      this.scene.add(this.model = motorModel(m, true, real, look));
+      this.draw();
+    };
+    put(null);
+    if (!same) {
+      const far = m.derived.envelope_radius / Math.sin(T.MathUtils.degToRad(this.cam.fov / 2)) * 1.12;
+      this.cam.position.copy(EYE).multiplyScalar(far);
+      Object.assign(this.controls, { minDistance: far * 0.55, maxDistance: far * 2.4 });
+      this.controls.target.set(0, 0, 0);
+      this.controls.update();
+    }
     this.fit();
+    if (look !== 'plain') meshOf(m).then((real) => { if (real && this.motor === m.name && this.look === look) put(real); });
   }
   fit() {
     const w = this.host.clientWidth, hgt = this.host.clientHeight;
@@ -241,7 +319,7 @@ function renderList() {
   const list = matches(), scale = 116 / Math.max(...S.motors.map((m) => m.derived.envelope_radius));
   $('#count').textContent = `${tr`符合条件 ${list.length} / ${S.motors.length}`}${LANG === 'en' ? '. ' : '。'}${tr('图片按同一比例绘制。')}`;
   const cards = list.map((m) => {
-    const p = m.properties, pic = S.pics?.get(m.name);
+    const p = m.properties, pic = picOf(m);
     return h('button', { class: 'mcard', type: 'button', 'data-motor': m.name, 'aria-current': String(m.name === S.sel), onclick: () => select(m.name) },
       pic ? h('span', { class: 'pic' }, h('img', { alt: '', src: pic })) : h('span', { class: 'pic', html: drawing(m, true, scale) }),
       h('span', { class: 'nm' }, m.label),
@@ -280,15 +358,18 @@ function renderSheet() {
   const users = (S.usedBy[m.file || m.name] || []).map((n) => h('a', { href: `index.html#${n}` }, S.robots.get(n) || n));
   if (!S.turner && S.pics) { try { S.turner = new Turner(h('div', { class: 'view', role: 'img' })); } catch { S.pics = null; } }
   if (S.turner) S.turner.host.setAttribute('aria-label', tr`${m.label}，拖动可以转动`);
+  // the three looks, for a motor that has a mesh of the maker's model
+  const looks = S.turner && m.has_skin ? h('div', { class: 'looks', role: 'group', 'aria-label': tr('显示方式') },
+    LOOKS.map(([key, text]) => h('button', { type: 'button', 'aria-pressed': String(S.look === key), onclick: () => setLook(key) }, text))) : null;
   sheet.replaceChildren(...[
-    S.turner?.host,
+    S.turner ? h('div', { class: 'viewbox' }, S.turner.host, looks) : null,
     h('div', { class: 'head' }, h('h2', {}, m.label), h('code', {}, m.file || m.name)),
     h('div', { class: 'cells' }, cell(tr('峰值扭矩'), `${fmt(p.tau_peak)} N·m`), cell(tr('额定扭矩'), `${fmt(p.tau_rated)} N·m`),
       cell(tr('空载转速'), `${fmt(p.speed_noload)} rpm`), cell(tr('质量'), `${fmt(p.mass, 3)} kg`)),
     h('h3', {}, tr('尺寸')),
     h('div', { html: drawing(m) }),
     h('div', { class: 'keys' }, [[BACK, tr('背面中心')], [BLUE, tr('安装面中心')], [OUT, tr('输出法兰外侧圆心')]].map(([color, text]) => h('span', {}, h('i', { style: `background:${css(color)}` }), text))),
-    table(...GEOM.map(([k, text]) => row(text, `${fmt(m.geometry[k])} mm`, k)), row(tr('总长（背面到输出面）'), `${fmt(d.total_len)} mm`), row(tr('包络球半径'), `${fmt(d.envelope_radius, 1)} mm`)),
+    table(...GEOM.filter(([k]) => m.geometry[k] > 0).map(([k, text]) => row(text, `${fmt(m.geometry[k])} mm`, k)), row(tr('总长（背面到输出面）'), `${fmt(d.total_len)} mm`), row(tr('包络球半径'), `${fmt(d.envelope_radius, 1)} mm`)),
     h('h3', {}, tr('模型用到的数值')),
     table(row(tr('减速比'), `${fmt(p.gear_ratio)} : 1`), row(tr('转子惯量'), `${p.rotor_inertia.toExponential(2)} kg·m²`),
       row(tr('折算到输出端的转子惯量'), `${d.armature.toExponential(2)} kg·m²`), row(tr('阻尼'), `${fmt(p.damping, 4)} N·m·s/rad`),
@@ -299,7 +380,7 @@ function renderSheet() {
     h('pre', {}, `motors:\n  ${m.file || m.name}: {file: ${m.file || m.name}}`),
     users.length ? h('div', { class: 'users' }, tr('用它的机器人'), users) : h('div', { class: 'users' }),
   ].filter(Boolean));
-  S.turner?.show(m);
+  S.turner?.show(m, m.has_skin ? S.look : 'plain');
 }
 
 // ---------------------------------------------------------------- start
@@ -325,6 +406,7 @@ try {
     if (card && strip.scrollWidth > strip.clientWidth) strip.scrollLeft = card.offsetLeft - strip.offsetLeft - (strip.clientWidth - card.offsetWidth) / 2;
   }
   renderSheet();
+  realPictures();
   window.addEventListener('hashchange', () => {   // a link to another motor of this page
     const name = decodeURIComponent(location.hash.slice(1));
     if (name !== S.sel && S.motors.some((m) => m.name === name)) select(name);

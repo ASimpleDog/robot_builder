@@ -225,6 +225,14 @@ class Handler(BaseHTTPRequestHandler):
                 self._json({"error": "no skin for this robot"}, 404)
             else:
                 self._send(200, data, "application/octet-stream")
+        elif u.path == "/api/motor_skin":
+            from . import skins
+
+            data = skins.read_motor_pack(q.get("name", ""))
+            if data is None:
+                self._json({"error": "no mesh for this motor"}, 404)
+            else:
+                self._send(200, data, "application/octet-stream")
         elif u.path == "/api/lineup":
 
             def go():
@@ -335,9 +343,15 @@ class Handler(BaseHTTPRequestHandler):
 def motors_payload(*where: str) -> dict:
     """What the viewer and the motor page read: the motors that meet the conditions, and for each motor file the
     robots of the library that use it."""
+    from . import skins
     from .catalog import find_motors, motor_users
 
-    return {"motors": [m.to_dict() for m in find_motors(*where)], "used_by": motor_users()}
+    motors = []
+    for m in find_motors(*where):
+        d = m.to_dict()
+        d["has_skin"] = skins.has_motor_skin(m.file or m.name)  # the maker's model as a mesh, for the motor page
+        motors.append(d)
+    return {"motors": motors, "used_by": motor_users()}
 
 
 def serve(host="127.0.0.1", port=8765, open_browser=False, robot=None):

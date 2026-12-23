@@ -127,7 +127,7 @@ The second command needs the repository and Node.js. It runs each design at 0.4 
 | --- | --- |
 | Filters | Text for the model or the vendor, the smallest peak torque, the largest mass and the largest diameter. The list can be sorted by peak torque, mass, torque density, diameter, length or no-load speed. |
 | Cards | One card for each [motor file](motors.md), with its peak torque, mass, diameter and length. All pictures have the same scale. |
-| Sheet (right) | The selected motor: a 3D view to turn, a side view with the six dimensions and the three key points, the values the model uses, the data-sheet values, the line for a robot file and the robots that use the motor. |
+| Sheet (right) | The selected motor: a 3D view to turn, a side view with the six dimensions and the three key points, the values the model uses, the data-sheet values, the line for a robot file and the robots that use the motor. In the 3D view, **Simplified**, **Both** and **Real** choose what the view and the cards draw: the cylinders, the cylinders as clear shells over the maker's model, or the maker's model alone. |
 
 The address of a motor is the page address with its name, for example `motors.html#rs06`.
 A motor file in `$BONES_HOME/motors/` is listed with the others.

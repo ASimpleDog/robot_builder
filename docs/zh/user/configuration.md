@@ -40,6 +40,7 @@ export BONES_HOME=~/robots-work
 | `$BONES_HOME/robots/` | 机器人文件，`<名字>.yaml`。 |
 | `$BONES_HOME/motors/` | 电机文件，`<名字>.yaml`。 |
 | `$BONES_HOME/skins/` | 外观包，`<名字>.rgsk`。 |
+| `$BONES_HOME/motor_skins/` | 电机厂家模型的网格，`<名字>.rgsk`。见[电机](motors.md)。 |
 | `$BONES_HOME/phones/` | iMuninn 生成的手机模型，`<名字>.xml`。见[传感器和地形](sensors-terrain.md)。 |
 
 - 自己文件夹里的文件和自带的文件同名时，用自己的那份。

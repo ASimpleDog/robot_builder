@@ -40,6 +40,7 @@ The package then reads these folders before its built-in library:
 | `$BONES_HOME/robots/` | Robot files, `<name>.yaml`. |
 | `$BONES_HOME/motors/` | Motor files, `<name>.yaml`. |
 | `$BONES_HOME/skins/` | Skin packs, `<name>.rgsk`. |
+| `$BONES_HOME/motor_skins/` | Meshes of motor models, `<name>.rgsk`. See [motors](motors.md). |
 | `$BONES_HOME/phones/` | Phone models written by iMuninn, `<name>.xml`. See [sensors and terrain](sensors-terrain.md). |
 
 - A file in your folder replaces a built-in file of the same name.

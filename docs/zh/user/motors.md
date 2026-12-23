@@ -84,6 +84,22 @@ rs04              120     40   200      9  1.420  120.0   55.7  RobStride RS04
 电机文件里还有 `vendor`（厂家）和 `catalog` 一栏。`catalog` 放手册上的数据：`voltage`、`voltage_min`、`voltage_max`、`kt`、`current_rated`、`current_peak`、`poles`、`encoders`、`protection`。
 这些数据模型用不到，是留给检索用的。
 
+## 厂家模型
+
+这十款电机在 `library/motor_skins/` 里各有一份厂家模型的网格，由
+[RobStride/Product_Information](https://github.com/RobStride/Product_Information) 里的 STEP 文件转成。
+网格放在电机坐标系里，落在三个圆柱里面，[电机库](#motor-library)页面把两者叠在一起画。
+
+重新生成网格：
+
+```bash
+git clone https://github.com/RobStride/Product_Information
+uv run --isolated --with cadquery-ocp python tools/import_motor_skins.py Product_Information --measure
+```
+
+加 `--measure` 会把每个模型的外轮廓和电机文件里的尺寸并排打印出来。
+自己的电机用 `robot_bones.skins.write_motor_pack` 写网格，文件在 `$BONES_HOME/motor_skins/<名字>.rgsk`。
+
 ## 检索电机
 
 在命令后面写条件，电机要同时满足所有条件：

@@ -57,7 +57,7 @@ HOME_VARIABLE = "BONES_HOME"
 
 
 def library_dirs(kind: str) -> list[Path]:
-    """The folders searched for ``kind`` ("robots", "motors", "skins" or "phones"), in order: the folder of that
+    """The folders searched for ``kind`` ("robots", "motors", "skins", "motor_skins" or "phones"): the folder of that
     name under ``$BONES_HOME`` if the variable is set, then the one that comes with the package. New files
     are written to the first."""
     home = os.environ.get(HOME_VARIABLE)

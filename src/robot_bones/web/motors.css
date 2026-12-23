@@ -42,6 +42,12 @@ body.motors { overflow: auto; min-height: 100vh; }
 .sheet .view { position: relative; aspect-ratio: 4 / 3; background: var(--paper); border-bottom: 1px solid var(--line); cursor: grab; touch-action: none; }
 .sheet .view:active { cursor: grabbing; }
 .sheet .view canvas { display: block; width: 100%; height: 100%; }
+.sheet .viewbox { position: relative; }
+.looks { position: absolute; left: 10px; bottom: 10px; display: flex; border: 1px solid var(--ink); border-radius: 2px; background: #fff; }
+.looks button { height: 26px; padding: 0 11px; border: 0; border-right: 1px solid var(--line); background: none; font-size: 12px; cursor: pointer; }
+.looks button:last-child { border-right: 0; }
+.looks button:hover { background: var(--paper); }
+.looks button[aria-pressed="true"] { background: var(--ink); color: #fff; }
 .sheet .head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 14px 14px 10px; }
 .sheet .head h2 { margin: 0; font-size: 18px; line-height: 1.25; }
 .sheet .head code { font: 12px var(--mono); color: var(--muted); }

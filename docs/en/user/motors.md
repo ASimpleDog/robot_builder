@@ -86,6 +86,22 @@ The viewer shows the same list as a page with pictures, filters and a sheet for 
 A motor file also has a `vendor` and a `catalog` block with data-sheet values: `voltage`, `voltage_min`, `voltage_max`, `kt`, `current_rated`, `current_peak`, `poles`, `encoders` and `protection`.
 The model does not use the `catalog` values. They are there for the search.
 
+## The maker's model
+
+Each of the ten motors also has a mesh of the maker's model in `library/motor_skins/`, made from the STEP files in
+[RobStride/Product_Information](https://github.com/RobStride/Product_Information). The mesh is in the motor frame and
+lies inside the cylinders. The [motor library](#motor-library) page draws the two together.
+
+This makes the meshes again:
+
+```bash
+git clone https://github.com/RobStride/Product_Information
+uv run --isolated --with cadquery-ocp python tools/import_motor_skins.py Product_Information --measure
+```
+
+`--measure` prints the outline of each model beside the dimensions of its motor file.
+For a motor of your own, `robot_bones.skins.write_motor_pack` writes the mesh to `$BONES_HOME/motor_skins/<name>.rgsk`.
+
 ## Find a motor
 
 Give conditions to the command. A motor must meet all of them:

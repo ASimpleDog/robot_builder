@@ -69,6 +69,29 @@ iMuninn takes the dimensions and the frames from Apple's dimensional drawing of 
 Design Guidelines.
 
 
+6. Appearance meshes of RobStride motors
+
+Files: src/robot_bones/library/motor_skins/*.rgsk
+Copyright: RobStride
+Source: https://github.com/RobStride/Product_Information, folder "Product Literature/CAN2.0".
+        RobStride publishes these files without a licence text.
+
+Each file holds the outer faces of the maker's model of one motor as a mesh of about 20,000 triangles,
+moved into the motor frame of this package. tools/import_motor_skins.py writes the files.
+
+  File              STEP file in the source folder
+  edulite05.rgsk    EL05/el05.stp
+  rs00.rgsk         RS00/RS00-20261117.stp
+  rs01.rgsk         RS01/RS01-20261030.stp
+  rs02.rgsk         RS02/RS02-20261030.stp
+  rs02_ip67.rgsk    RS02/RS02-ip67-20261013.stp
+  rs03.rgsk         RS03/RS03-20261030.stp
+  rs04.rgsk         RS04/RS04-20261030.stp
+  rs05.rgsk         RS05/RS05-20261109.stp
+  rs06.rgsk         RS06/RS06-20261223.stp
+  rs10p.rgsk        10P/RS10P-20261030.stp
+
+
 Product names
 
 The names of robots, motors and phones in this repository belong to their owners. This project is not

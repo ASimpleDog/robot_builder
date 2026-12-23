@@ -46,6 +46,17 @@ def _static_page(html: str, script: str, home: dict | None = None, docs: dict | 
     return html.replace(tag, f"<script>window.__STATIC__ = {json.dumps(settings)};</script>\n{tag}")
 
 
+def write_motor_meshes(data: Path) -> dict:
+    """Copy the mesh of every motor that has one into ``data`` as ``motor_skin_<motor>.bin``, where the motor page
+    of the static copy looks for it. Returns what the page reads as ``motors.json``."""
+    motors = motors_payload()
+    for m in motors["motors"]:
+        if m["has_skin"]:
+            key = m["file"] or m["name"]
+            (data / f"motor_skin_{key}.bin").write_bytes(skins.read_motor_pack(key))
+    return motors
+
+
 def export_static(out: Path, skin_faces: int = 45000, home: dict | None = None, docs: dict | None = None) -> Path:
     """Write the view-only copy of the viewer into ``out``.
 
@@ -121,7 +132,7 @@ def export_static(out: Path, skin_faces: int = 45000, home: dict | None = None, 
                         "cells": [_delta({"l": lines[0]}, {"l": ls}).get("l", {"at": {}}) for ls in lines],
                     },
                 )
-    dump("motors.json", motors_payload())
+    dump("motors.json", write_motor_meshes(data))
     for t in TYPES[1:] + ["curriculum"]:
         dump(f"terrain_{t}.json", terrain_payload({"type": t}))
     for page, script in PAGES.items():
