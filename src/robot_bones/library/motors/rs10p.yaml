@@ -1,13 +1,11 @@
-# RobStride 10P as three coaxial cylinders (mm) plus properties.
+# RobStride 10P as two coaxial cylinders (mm) plus properties.
 name: rs10p
 label: RobStride 10P
 vendor: RobStride
 geometry:
   d_body: 57
-  h_body: 39.8
-  d_back: 45.3
-  h_back: 19.3
-  d_flange: 24
+  h_body: 59.1
+  d_flange: 35
   h_flange: 1.5
 properties:
   mass: 0.46            # kg

@@ -1,7 +1,7 @@
 # Motors
 
 A motor is three coaxial cylinders: the body, the bump on the back and the output flange.
-Each cylinder has a diameter and a height.
+Each cylinder has a diameter and a height. A motor without a bump on the back leaves out `d_back` and `h_back`.
 
 ## Dimensions
 
@@ -67,16 +67,16 @@ The package comes with the RobStride series. `bones motors` prints the list:
 
 ```text
 name         peak N·m  rated   rpm  ratio     kg   D mm   L mm  label
-rs05              5.5    1.6   480   7.75  0.191   46.0   45.5  RobStride RS05
-edulite05           6    1.8   430      9  0.242   46.0   45.5  RobStride EduLite05
-rs00               14      5   315     10  0.310   57.0   52.5  RobStride RS00
-rs01               17      6   315   7.75  0.380   78.5   41.5  RobStride RS01
-rs02               17      6   410   7.75  0.405   78.5   47.0  RobStride RS02
-rs02_ip67          17      6   410   7.75  0.490   81.0   45.5  RobStride RS02 IP67
+rs05              5.5    1.6   480   7.75  0.191   46.0   47.0  RobStride RS05
+edulite05           6    1.8   430      9  0.242   46.0   47.0  RobStride EduLite05
+rs00               14      5   315     10  0.310   57.0   52.1  RobStride RS00
+rs01               17      6   315   7.75  0.380   78.5   40.5  RobStride RS01
+rs02               17      6   410   7.75  0.405   78.5   45.5  RobStride RS02
+rs02_ip67          17      6   410   7.75  0.490   81.0   48.0  RobStride RS02 IP67
 rs06               36     11   480      9  0.621   88.0   50.5  RobStride RS06
 rs10p              42     14   125     25  0.460   57.0   60.6  RobStride 10P
-rs03               60     20   200      9  0.880  106.0   57.5  RobStride RS03
-rs04              120     40   200      9  1.420  120.0   57.5  RobStride RS04
+rs03               60     20   200      9  0.880  106.0   56.6  RobStride RS03
+rs04              120     40   200      9  1.420  120.0   55.7  RobStride RS04
 ```
 
 `D` is the largest diameter. `L` is the length from the back to the outer face of the flange.
@@ -97,7 +97,7 @@ bones motors "tau_peak>=20" "mass<1" --sort=-torque_density
 ```text
 name         peak N·m  rated   rpm  ratio     kg   D mm   L mm  label
 rs10p              42     14   125     25  0.460   57.0   60.6  RobStride 10P
-rs03               60     20   200      9  0.880  106.0   57.5  RobStride RS03
+rs03               60     20   200      9  0.880  106.0   56.6  RobStride RS03
 rs06               36     11   480      9  0.621   88.0   50.5  RobStride RS06
 ```
 

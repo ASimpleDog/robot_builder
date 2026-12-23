@@ -1,14 +1,12 @@
-# RobStride RS00 as three coaxial cylinders (mm) plus properties.
+# RobStride RS00 as two coaxial cylinders (mm) plus properties.
 name: rs00
 label: RobStride RS00
 vendor: RobStride
 geometry:
   d_body: 57
-  h_body: 34.3
-  d_back: 45.3
-  h_back: 16.7
-  d_flange: 24
-  h_flange: 1.5
+  h_body: 51.1
+  d_flange: 35
+  h_flange: 1
 properties:
   mass: 0.31            # kg
   tau_peak: 14         # N·m

@@ -1,6 +1,6 @@
 # 电机
 
-电机（motor）画成三个同轴圆柱：壳体、背部凸起、输出法兰，每个圆柱有一个直径和一个高度。
+电机（motor）画成三个同轴圆柱：壳体、背部凸起、输出法兰，每个圆柱有一个直径和一个高度。背面没有凸起的电机不写 `d_back` 和 `h_back`。
 
 ## 尺寸
 
@@ -65,16 +65,16 @@ motor_out                         0.000      0.000    121.500
 
 ```text
 name         peak N·m  rated   rpm  ratio     kg   D mm   L mm  label
-rs05              5.5    1.6   480   7.75  0.191   46.0   45.5  RobStride RS05
-edulite05           6    1.8   430      9  0.242   46.0   45.5  RobStride EduLite05
-rs00               14      5   315     10  0.310   57.0   52.5  RobStride RS00
-rs01               17      6   315   7.75  0.380   78.5   41.5  RobStride RS01
-rs02               17      6   410   7.75  0.405   78.5   47.0  RobStride RS02
-rs02_ip67          17      6   410   7.75  0.490   81.0   45.5  RobStride RS02 IP67
+rs05              5.5    1.6   480   7.75  0.191   46.0   47.0  RobStride RS05
+edulite05           6    1.8   430      9  0.242   46.0   47.0  RobStride EduLite05
+rs00               14      5   315     10  0.310   57.0   52.1  RobStride RS00
+rs01               17      6   315   7.75  0.380   78.5   40.5  RobStride RS01
+rs02               17      6   410   7.75  0.405   78.5   45.5  RobStride RS02
+rs02_ip67          17      6   410   7.75  0.490   81.0   48.0  RobStride RS02 IP67
 rs06               36     11   480      9  0.621   88.0   50.5  RobStride RS06
 rs10p              42     14   125     25  0.460   57.0   60.6  RobStride 10P
-rs03               60     20   200      9  0.880  106.0   57.5  RobStride RS03
-rs04              120     40   200      9  1.420  120.0   57.5  RobStride RS04
+rs03               60     20   200      9  0.880  106.0   56.6  RobStride RS03
+rs04              120     40   200      9  1.420  120.0   55.7  RobStride RS04
 ```
 
 `D` 是三个圆柱里最大的直径，`L` 是从背面到法兰外端面的长度。
@@ -95,7 +95,7 @@ bones motors "tau_peak>=20" "mass<1" --sort=-torque_density
 ```text
 name         peak N·m  rated   rpm  ratio     kg   D mm   L mm  label
 rs10p              42     14   125     25  0.460   57.0   60.6  RobStride 10P
-rs03               60     20   200      9  0.880  106.0   57.5  RobStride RS03
+rs03               60     20   200      9  0.880  106.0   56.6  RobStride RS03
 rs06               36     11   480      9  0.621   88.0   50.5  RobStride RS06
 ```
 

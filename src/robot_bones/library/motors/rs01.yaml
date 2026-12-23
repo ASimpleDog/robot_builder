@@ -4,11 +4,11 @@ label: RobStride RS01
 vendor: RobStride
 geometry:
   d_body: 78.5
-  h_body: 26.9
-  d_back: 62.4
-  h_back: 13.1
-  d_flange: 33
-  h_flange: 1.5
+  h_body: 30.5
+  d_back: 63
+  h_back: 6
+  d_flange: 30
+  h_flange: 4
 properties:
   mass: 0.38            # kg
   tau_peak: 17         # N·m

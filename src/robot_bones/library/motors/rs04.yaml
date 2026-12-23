@@ -4,11 +4,11 @@ label: RobStride RS04
 vendor: RobStride
 geometry:
   d_body: 120
-  h_body: 37.7
-  d_back: 95.5
-  h_back: 18.3
-  d_flange: 50.5
-  h_flange: 1.5
+  h_body: 39
+  d_back: 94
+  h_back: 13.2
+  d_flange: 42
+  h_flange: 3.5
 properties:
   mass: 1.42            # kg
   tau_peak: 120         # N·m

@@ -19,7 +19,7 @@ def test_the_robstride_series_is_in_the_library():
     for name in ROBSTRIDE:
         motor = load_motor(name)
         assert motor.file == name and motor.vendor == "RobStride" and motor.label.startswith("RobStride")
-        assert all(motor.geometry[k] > 0 for k in GEOM_KEYS)
+        assert all(motor.geometry[k] > 0 for k in GEOM_KEYS if "back" not in k)  # a housing can be one cylinder
         assert motor.properties["tau_peak"] > motor.properties["tau_rated"] > 0
         assert {"voltage", "poles", "encoders", "current_peak"} <= set(motor.catalog)
         assert 15 < motor_value(motor, "torque_density") < 100

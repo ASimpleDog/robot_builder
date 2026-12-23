@@ -1,14 +1,12 @@
-# RobStride RS02 IP67 as three coaxial cylinders (mm) plus properties.
+# RobStride RS02 IP67 as two coaxial cylinders (mm) plus properties.
 name: rs02_ip67
 label: RobStride RS02 IP67
 vendor: RobStride
 geometry:
   d_body: 81
-  h_body: 29.6
-  d_back: 64.4
-  h_back: 14.4
-  d_flange: 34.1
-  h_flange: 1.5
+  h_body: 44
+  d_flange: 30
+  h_flange: 4
 properties:
   mass: 0.49            # kg
   tau_peak: 17         # N·m

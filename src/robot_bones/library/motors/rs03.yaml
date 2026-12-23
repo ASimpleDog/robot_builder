@@ -4,11 +4,11 @@ label: RobStride RS03
 vendor: RobStride
 geometry:
   d_body: 106
-  h_body: 37.7
-  d_back: 84.3
-  h_back: 18.3
-  d_flange: 44.6
-  h_flange: 1.5
+  h_body: 39.5
+  d_back: 80
+  h_back: 14.6
+  d_flange: 46
+  h_flange: 2.5
 properties:
   mass: 0.88            # kg
   tau_peak: 60         # N·m

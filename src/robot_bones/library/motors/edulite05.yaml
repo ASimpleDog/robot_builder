@@ -1,14 +1,12 @@
-# RobStride EduLite05 as three coaxial cylinders (mm) plus properties.
+# RobStride EduLite05 as two coaxial cylinders (mm) plus properties.
 name: edulite05
 label: RobStride EduLite05
 vendor: RobStride
 geometry:
   d_body: 46
-  h_body: 29.6
-  d_back: 36.6
-  h_back: 14.4
-  d_flange: 19.3
-  h_flange: 1.5
+  h_body: 44
+  d_flange: 21.7
+  h_flange: 3
 properties:
   mass: 0.242            # kg
   tau_peak: 6         # N·m

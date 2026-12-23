@@ -433,7 +433,7 @@ function motorSvg(m) {
     <line x1="${x0.toFixed(1)}" y1="${cy - D * s / 2 - 12}" x2="${x0.toFixed(1)}" y2="${cy + D * s / 2 + 4}" stroke="#356ddc" stroke-width="1.2"/>
     <text class="cjk" x="${x0.toFixed(1)}" y="${cy - D * s / 2 - 16}" text-anchor="middle" style="fill:#356ddc">${tr('安装面')}</text>
     ${dot(xb, '#7e8792')}${dot(x0, '#356ddc')}${dot(xo, '#e54728')}
-    ${lab(xb + g.h_back * s / 2, yb, `Ø${fmt(g.d_back)}×${fmt(g.h_back)}`)}
+    ${g.h_back > 0 && g.d_back > 0 ? lab(xb + g.h_back * s / 2, yb, `Ø${fmt(g.d_back)}×${fmt(g.h_back)}`) : ''}
     ${lab(x0 - g.h_body * s / 2, yb + 13, `Ø${fmt(g.d_body)}×${fmt(g.h_body)}`)}
     ${lab(xo + 4, yb, `Ø${fmt(g.d_flange)}×${fmt(g.h_flange)}`, 'start')}
     ${g.h_adapter > 0 ? lab(xo + 4, yb + 13, `Ø${fmt(g.d_adapter)}×${fmt(g.h_adapter)}`, 'start') : ''}
