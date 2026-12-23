@@ -150,13 +150,18 @@ def generic_motor(
     Mass follows the actuator trend fitted in Draft (Nguyen, Coelho, Kim 2026):
     m = 0.0653 * tau^0.666, unless ``mass`` (kg) gives it. The volume uses the RS06's mean density (about
     2040 kg/m^3) and the cylinder proportions are the RS06's. Rotor inertia uses
-    Draft's J = 27.2 * r^4.
+    Draft's J = 27.2 * r^4 with the radius the trend gives for this torque, so ``mass`` changes the size and
+    the weight of the motor and leaves the armature of its joint alone.
     """
     tau = max(float(tau_peak), 0.05)
-    mass = float(mass) if mass else generic_mass(tau)
-    vol = mass / 2040.0  # m^3
     aspect = 0.574  # total length / diameter (RS06)
-    d = (4.0 * vol / (math.pi * aspect)) ** (1.0 / 3.0)  # m
+
+    def diameter(kg):  # m
+        return (4.0 * (kg / 2040.0) / (math.pi * aspect)) ** (1.0 / 3.0)
+
+    d_trend = diameter(generic_mass(tau))
+    mass = float(mass) if mass else generic_mass(tau)
+    d = diameter(mass)
     total = aspect * d
     h_flange = max(0.06 * total, 0.0015)
     h_back = 0.30 * total
@@ -176,7 +181,7 @@ def generic_motor(
         "tau_rated": tau / 3.0,
         "gear_ratio": gr,
         "speed_noload": float(speed_noload) if speed_noload else 300.0,
-        "rotor_inertia": 27.2 * (d / 2.0) ** 4,
+        "rotor_inertia": 27.2 * (d_trend / 2.0) ** 4,
         "damping": 0.002 * tau,
         "frictionloss": 0.004 * tau,
     }

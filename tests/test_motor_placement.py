@@ -150,7 +150,9 @@ def test_link_com_centres_the_structural_mass():
 
 def test_foot_mass_and_generic_mass_are_taken_from_the_file():
     spec = leg(shank={"foot": {"pos": [0, 0, -240], "r": 18, "mass": 0.05}}, motor={"mass": 0.9}, knee=REMOTE)
-    assert joint(resolve(spec), "knee").motor.properties["mass"] == 0.9
+    heavy, plain = joint(resolve(spec), "knee").motor, joint(resolve(leg()), "knee").motor
+    assert heavy.properties["mass"] == 0.9 and heavy.geometry["d_body"] > plain.geometry["d_body"]
+    assert heavy.armature == plain.armature, "the armature follows the torque, not the mass"
     m, _ = zero_pose(spec)
     assert np.isclose(m.body("shank").mass[0], 0.2 + 0.05, atol=1e-6)
     assert np.isclose(m.body("thigh").mass[0], 0.4 + 0.9 + 0.09, atol=1e-6)

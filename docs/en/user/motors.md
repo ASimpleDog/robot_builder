@@ -176,6 +176,9 @@ This entry sizes a motor from its peak torque:
 - the volume uses the mean density of the RS06, and the proportions are those of the RS06;
 - the rotor inertia is `27.2 * r ** 4`, with the radius `r` of the body in m.
 
+`mass` in the entry gives the mass in kg: `{generic: {tau_peak: 45, mass: 0.6}}`.
+The motor then has the size of that mass, and the rotor inertia stays the one of its torque.
+
 The [built-in benchmark robots](robots.md) use motors of this kind.
 
 ## Add a motor file
