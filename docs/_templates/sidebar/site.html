@@ -1,0 +1,6 @@
+{# Links to the other two parts of the project site. conf.py sets site_links when the site is built. #}
+{% if site_links %}
+<div class="sidebar-site" style="display: flex; gap: 1.25em; padding: 0 var(--sidebar-item-spacing-horizontal) 0.5em; font-size: var(--sidebar-item-font-size);">
+  {% for name, path in site_links %}<a href="{{ content_root }}../../{{ path }}">{{ name }}</a>{% endfor %}
+</div>
+{% endif %}
