@@ -20,7 +20,7 @@ import numpy as np
 
 from ..motors import SIZE_KEYS as GEOM_KEYS
 from ..shapes import rotor_prims, stator_prims
-from ..spec import Robot, resolve
+from ..spec import Robot, SpecError, resolve
 
 SCHEMA = 1
 TOL = 1e-6  # mm: a length that misses its weighted sum by more than this is not written as an expression
@@ -669,6 +669,13 @@ def fusion_plan(
     opts = dict(options or {})
     if link_style:
         opts["link_style"] = link_style
+    remote = [j.name for j in resolve(spec, overrides=overrides, motor_overrides=motor_overrides).joints() if j.remote]
+    if remote:
+        names = ", ".join(remote[:3]) + (" and others" if len(remote) > 3 else "")
+        raise SpecError(
+            f"{spec.get('name', 'robot')}: the motor of {names} drives its joint from another link (motor_at). "
+            "The Fusion part list holds only motors that sit on their joint."
+        )
     robot, units, values, tree, warnings = _probe(spec, overrides, motor_overrides, opts)
     w = _Writer(units, values)
 

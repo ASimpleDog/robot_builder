@@ -224,6 +224,8 @@ def test_bent_rods_run_in_the_two_mounting_planes(name):
             continue
         z, a0 = drive[0], drive[1]
         for i, j in enumerate(link.joints):
+            if j.remote or link.driven_by.remote:
+                continue  # a pin joint has no face to bolt to: the rod ends on the joint point
             pad = next(p for p in link.prims if p["tag"] == f"pad_{i}")
             assert np.allclose(pad["p0"], j.p_mount) and np.dot(pad["p1"] - pad["p0"], j.z) > 0, (
                 "pad on the output side"

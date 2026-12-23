@@ -17,7 +17,7 @@ import pytest
 from robot_bones import Design
 from robot_bones.cli import main
 from robot_bones.fusion import from_fusion, fusion_plan, write_fusion_addin, write_fusion_scripts
-from robot_bones.spec import list_robots, load_spec, resolve
+from robot_bones.spec import SpecError, list_robots, load_spec, resolve
 
 CHANGES = {
     "shank_len": 301.0,
@@ -68,6 +68,10 @@ def parameter_values(plan: dict, independent: dict) -> dict:
 
 @pytest.mark.parametrize("name", list_robots())
 def test_every_robot_has_a_part_list(name):
+    if any(j.remote for j in resolve(load_spec(name)).joints()):
+        with pytest.raises(SpecError, match="drives its joint from another link"):
+            fusion_plan(load_spec(name), presets=False)
+        return
     plan = fusion_plan(load_spec(name), presets=False)
     assert plan["robot"] == name
     assert plan["links"] and plan["configurations"][0]["expect"]
@@ -206,7 +210,7 @@ def test_a_row_named_like_a_preset_keeps_its_locked_joints():
 
 
 def test_nothing_changed_means_no_overrides(fake_export):
-    spec = load_spec("go2")
+    spec = load_spec("anymal_c")
     row = from_fusion(spec, fake_export(spec))
     assert row.overrides == {} and row.motor_overrides == {} and row.joints == {}
     assert row.distance < 1e-4

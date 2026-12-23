@@ -132,18 +132,28 @@ class Motor:
         }
 
 
+def generic_mass(tau_peak: float) -> float:
+    """Mass (kg) the actuator trend gives a motor of this peak torque (N m)."""
+    return 0.0653 * max(float(tau_peak), 0.05) ** 0.666
+
+
 def generic_motor(
-    name: str, tau_peak: float, gear_ratio: float | None = None, speed_noload: float | None = None, label: str = ""
+    name: str,
+    tau_peak: float,
+    gear_ratio: float | None = None,
+    speed_noload: float | None = None,
+    label: str = "",
+    mass: float | None = None,
 ) -> Motor:
     """Estimate a motor's cylinders from its peak torque.
 
     Mass follows the actuator trend fitted in Draft (Nguyen, Coelho, Kim 2026):
-    m = 0.0653 * tau^0.666. The volume uses the RS06's mean density (about
+    m = 0.0653 * tau^0.666, unless ``mass`` (kg) gives it. The volume uses the RS06's mean density (about
     2040 kg/m^3) and the cylinder proportions are the RS06's. Rotor inertia uses
     Draft's J = 27.2 * r^4.
     """
     tau = max(float(tau_peak), 0.05)
-    mass = 0.0653 * tau**0.666
+    mass = float(mass) if mass else generic_mass(tau)
     vol = mass / 2040.0  # m^3
     aspect = 0.574  # total length / diameter (RS06)
     d = (4.0 * vol / (math.pi * aspect)) ** (1.0 / 3.0)  # m
@@ -229,7 +239,9 @@ def resolve_motors(defs: dict | None, motors_dir, overrides: dict | None = None)
             m.name = alias
         elif "generic" in d:
             g = d["generic"]
-            m = generic_motor(alias, g["tau_peak"], g.get("gear_ratio"), g.get("speed_noload"), d.get("label", ""))
+            m = generic_motor(
+                alias, g["tau_peak"], g.get("gear_ratio"), g.get("speed_noload"), d.get("label", ""), g.get("mass")
+            )
         else:
             m = Motor(
                 name=alias,

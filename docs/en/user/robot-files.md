@@ -86,7 +86,7 @@ params:
 ```yaml
 motors:
   rs06: {file: rs06, adapter: {d: 50, h: 8}}  # a motor file of the library, and this robot's adapter disc
-  m45: {generic: {tau_peak: 45}}              # a motor sized from its peak torque
+  m45: {generic: {tau_peak: 45}}              # a motor sized from its peak torque; add mass: 0.6 to give its mass in kg
   small:
     geometry: {d_body: 60, h_body: 25, d_back: 45, h_back: 10, d_flange: 28, h_flange: 1.5}
     properties: {mass: 0.3, tau_peak: 12}
@@ -106,6 +106,10 @@ A joint entry puts one motor on its parent link and carries the child link.
 | `z` | Direction of the motor axis, from the back to the output. |
 | `x` | Direction of the cable outlet. Optional. |
 | `sign` | The joint turns about `sign * z`. Default 1. |
+| `motor_shift` | Slides the motor along its axis by this many mm, towards the output if positive. The joint point and the child link stay where they are. |
+| `motor_at` | The motor does not sit on the joint: this is its centre, in the frame of the link that carries it. See [a motor away from its joint](#a-motor-away-from-its-joint). |
+| `motor_on` | With `motor_at`: the link that carries the motor, the parent link or one further up towards the base. Default: the parent link. |
+| `motor_z`, `motor_x` | With `motor_at`: the directions of the motor axis and of the cable outlet. Default: `z` and `x`. |
 | `range` | Joint limits. Without it the joint has no limits. |
 | `init` | Angle in the home pose. |
 | `locked` | Angle at which the joint is held. A locked joint is not a degree of freedom. |
@@ -119,9 +123,28 @@ A link has these keys:
 | `name` | Name of the link. |
 | `shape` or `shapes` | The shape or shapes that give mass and inertia. See [links](links.md). |
 | `mass` | Structural mass in kg. Without it the shape and the density give the mass. |
-| `foot` | `{pos, r}`: a ball foot with a touch sensor. |
+| `com` | The point the structural mass is centred on, in the link frame. Without it the mass is centred where the shapes are. |
+| `foot` | `{pos, r}`: a ball foot with a touch sensor. `mass` gives the ball's mass in kg; without it the ball is solid at 1200 kg/m³. |
 | `mounts` | Things on the link, for example a phone. See [sensors and terrain](sensors-terrain.md). |
 | `children` | The joints that the link carries. |
+
+### A motor away from its joint
+
+`out`, `pos` or `center` put the motor on the joint, and the child link frame sits on the output face (`out`, `pos`) or on the motor centre (`center`). Two keys move the motor away from there.
+
+`motor_shift` keeps the motor on the joint axis and slides it along the axis. The child link frame stays on the joint point, and a stub of rod along the axis joins the output face to it. The value can be a formula: `motor_shift: 16.4 - thigh_y` keeps the motor at one place of the parent link while `thigh_y` moves the joint point.
+
+`motor_at` takes the motor off the joint. The joint is then a pin at the point that `out`, `pos` or `center` names, `z` is the pin's axis, and the whole motor, output flange included, belongs to the link that carries it. This is the knee of a leg whose knee motor sits at the top of the thigh and drives the shank through a rod:
+
+```yaml
+- name: calf_joint
+  motor: m45
+  center: [0, 0, calf_z]      # the knee pin, in the thigh frame
+  z: [0, 1, 0]
+  motor_at: [0, -20.3, 0]     # the motor centre, in the thigh frame: on the hip axis
+```
+
+The viewer draws a green ball on the pin and a thin dark rod from the motor to the joint it drives. The actuator of the exported model acts on the joint with the motor's torque limit, armature and damping, as for a motor on the joint.
 
 ## Templates
 
