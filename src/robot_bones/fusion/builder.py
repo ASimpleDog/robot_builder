@@ -565,7 +565,10 @@ class Builder:
                     z = m["points"][name]
                     zero = {"expr": "0 mm", "value": 0.0}
                     self._point(comp, [zero, zero, z], name)
-                comp.description = m["label"]
+                try:
+                    comp.description = m["label"]
+                except RuntimeError:
+                    pass  # Fusion refuses a description while it works offline; the build goes on without it
                 for k, v in m["properties"].items():
                     comp.attributes.add(GROUP, k, repr(v))
             else:
