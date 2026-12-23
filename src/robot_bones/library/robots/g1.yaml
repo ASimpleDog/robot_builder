@@ -9,7 +9,7 @@ meta:
   order: 40
   source: "MuJoCo Menagerie unitree_g1"
   license: "BSD-3-Clause"
-  compare: {mass_src: 33.341, ndof_src: 29, max_joint_err_mm: 0.0316, max_axis_err_deg: 0.5433}
+  compare: {mass_src: 33.341, ndof_src: 29, max_joint_err_mm: 0.0316, max_axis_err_deg: 0.5433, max_com_err_mm: 20.7}
   # A point on each joint axis and the axis direction at the source model's zero pose (base frame, mm), for checking
   source_joints:
     left_hip_pitch_joint: [0, 64.45, -102.7, 0, 1, 0]
@@ -76,187 +76,220 @@ params:
   wrist_pitch_x:          {value: 38, min: 19, max: 60.8, desc: x offset of the wrist_pitch_joint axis from the wrist_roll_joint axis, group: Arm}
   wrist_yaw_x:            {value: 46, min: 23, max: 73.6, desc: x offset of the wrist_yaw_joint axis from the wrist_pitch_joint axis, group: Arm}
 motors:
-  m5: {generic: {tau_peak: 5}}   # 4 joints
-  m25: {generic: {tau_peak: 25}}   # 10 joints
-  m50: {generic: {tau_peak: 50}}   # 6 joints
-  m88: {generic: {tau_peak: 88}}   # 5 joints
-  m139: {generic: {tau_peak: 139}}   # 4 joints
+  m5: {generic: {tau_peak: 5, mass: 0.134}}   # 4 joints
+  m25: {generic: {tau_peak: 25, mass: 0.39}}   # 10 joints
+  m50: {generic: {tau_peak: 50, mass: 0.619}}   # 6 joints
+  m88: {generic: {tau_peak: 88, mass: 0.902}}   # 5 joints
+  m139: {generic: {tau_peak: 139, mass: 1.223}}   # 4 joints
 templates:
   leg:
       name: hip_pitch_joint
       motor: m88
-      center: [0, hip_pitch_y, hip_pitch_z]
+      out: [0, hip_pitch_y, hip_pitch_z]
       z: [0, 1, 0]
+      motor_shift: -3
       range: [-145, 165]
       link:
         name: hip_pitch_link
-        mass: 0.02
-        shape: {type: ball_rod}
+        mass: 0.16
+        com: [14.8, 48.4, -12]
+        shape: {type: ball_rod, ball: false}
         children:
           - name: hip_roll_joint
             motor: m139
-            center: [0, hip_roll_y, hip_roll_z]
-            z: [0.9847, 0, 0.174]
+            out: [0, hip_roll_y, hip_roll_z]
+            z: [-0.9847, 0, -0.174]
+            motor_shift: 29.6
+            sign: -1
             range: [-30, 170]
             link:
               name: hip_roll_link
-              mass: 0.186
-              shape: {type: ball_rod}
+              mass: 0.586
+              com: [60, -2.7, -60.9]
+              shape: {type: ball_rod, ball: false}
               children:
                 - name: hip_yaw_joint
                   motor: m88
-                  center: [hip_yaw_x, 0, hip_yaw_z]
+                  out: [hip_yaw_x, 0, hip_yaw_z]
                   z: [0.174, 0, -0.9847]
+                  motor_shift: 17.6
                   sign: -1
                   range: [-158, 158]
                   link:
                     name: hip_yaw_link
-                    mass: 0.02
-                    shape: {type: ball_rod}
+                    mass: 0.512
+                    com: [-2.9, -13.5, -119.8]
+                    shape: {type: ball_rod, ball: false}
                     children:
                       - name: knee_joint
                         motor: m139
-                        center: [knee_x, knee_y, knee_z]
+                        out: [knee_x, knee_y, knee_z]
                         z: [0, 1, 0]
+                        motor_shift: 20.1 - knee_y
                         range: [-5, 165]
                         link:
                           name: knee_link
-                          mass: 0.962
-                          shape: {type: ball_rod}
+                          mass: 0.634
+                          com: [0, -23.7, -138.3]
+                          shape: {type: ball_rod, ball: false}
                           children:
                             - name: ankle_pitch_joint
                               motor: m50
-                              center: [0, ankle_pitch_y, ankle_pitch_z]
+                              out: [0, ankle_pitch_y, ankle_pitch_z]
                               z: [0, 1, 0]
                               range: [-50, 30]
                               link:
                                 name: ankle_pitch_link
-                                mass: 0.02
-                                shape: {type: ball_rod}
+                                mass: 0.012
+                                com: [-30.8, 6.6, 19.2]
+                                shape: {type: ball_rod, ball: false}
                                 children:
                                   - name: ankle_roll_joint
                                     motor: m50
                                     center: [0, 0, ankle_roll_z]
                                     z: [-1, 0, 0]
+                                    motor_at: [19.9, 55.7, 34.7]
+                                    motor_on: knee_link
                                     sign: -1
                                     range: [-15, 15]
                                     link:
                                       name: ankle_roll_link
-                                      mass: 0.519
-                                      shape: {type: ball_rod}
-                                      foot: {pos: [ankle_roll_link_foot_x, ankle_roll_link_foot_y, ankle_roll_link_foot_z], r: ankle_roll_link_foot_r}
+                                      mass: 0.607
+                                      com: [26.6, 0, -16.4]
+                                      shape: {type: ball_rod, ball: false}
+                                      foot: {pos: [ankle_roll_link_foot_x, ankle_roll_link_foot_y, ankle_roll_link_foot_z], r: ankle_roll_link_foot_r, mass: 0.001}
   arm:
       name: shoulder_pitch_joint
       motor: m25
-      center: [shoulder_pitch_x, shoulder_pitch_y, shoulder_pitch_z]
+      out: [shoulder_pitch_x, shoulder_pitch_y, shoulder_pitch_z]
       z: [0.0002, 0.9612, 0.2757]
       range: [-177, 153]
       init: 11.46
       link:
         name: shoulder_pitch_link
-        mass: 0.161
-        shape: {type: ball_rod}
+        mass: 0.328
+        com: [-10.9, 39.5, 0.3]
+        shape: {type: ball_rod, ball: false}
         children:
           - name: shoulder_roll_joint
             motor: m25
-            center: [0, shoulder_roll_y, shoulder_roll_z]
+            out: [0, shoulder_roll_y, shoulder_roll_z]
             z: [-1, 0.0002, 0.0001]
+            motor_shift: 10.9
             sign: -1
             range: [-91, 129]
             init: 11.46
             link:
               name: shoulder_roll_link
-              mass: 0.086
-              shape: {type: ball_rod}
+              mass: 0.253
+              com: [0.9, 9.8, -39.3]
+              shape: {type: ball_rod, ball: false}
               children:
                 - name: shoulder_yaw_joint
                   motor: m25
-                  center: [0, shoulder_yaw_y, shoulder_yaw_z]
+                  out: [0, shoulder_yaw_y, shoulder_yaw_z]
                   z: [-0.0001, 0.0001, -1]
+                  motor_shift: 5.4
                   sign: -1
                   range: [-150, 150]
                   link:
                     name: shoulder_yaw_link
-                    mass: 0.177
-                    shape: {type: ball_rod}
+                    mass: 0.344
+                    com: [6.9, 9.2, -71]
+                    shape: {type: ball_rod, ball: false}
                     children:
                       - name: elbow_joint
                         motor: m25
-                        center: [elbow_x, 0, elbow_z]
+                        out: [elbow_x, 0, elbow_z]
                         z: [0.0002, 1, 0.0001]
+                        motor_shift: 5.9
                         range: [-60, 120]
                         init: 73.34
                         link:
                           name: elbow_link
-                          mass: 0.043
-                          shape: {type: ball_rod}
+                          mass: 0.077
+                          com: [30.4, 1.1, -3.9]
+                          shape: {type: ball_rod, ball: false}
                           children:
                             - name: wrist_roll_joint
                               motor: m25
-                              center: [wrist_roll_x, wrist_roll_y, wrist_roll_z]
+                              out: [wrist_roll_x, wrist_roll_y, wrist_roll_z]
                               z: [1, -0.0002, -0.0001]
                               range: [-113, 113]
                               link:
                                 name: wrist_roll_link
-                                mass: 0.02
-                                shape: {type: ball_rod}
+                                mass: 0.046
+                                com: [32.8, 1, 0]
+                                shape: {type: ball_rod, ball: false}
                                 children:
                                   - name: wrist_pitch_joint
                                     motor: m5
                                     center: [wrist_pitch_x, 0, 0]
                                     z: [0.0002, 1, 0.0001]
+                                    motor_at: [67.1, 11.3, -16.7]
+                                    motor_on: elbow_link
                                     range: [-92.5, 92.5]
                                     link:
                                       name: wrist_pitch_link
-                                      mass: 0.293
-                                      shape: {type: ball_rod}
+                                      mass: 0.364
+                                      com: [15.4, -1.5, 14.3]
+                                      shape: {type: ball_rod, ball: false}
                                       children:
                                         - name: wrist_yaw_joint
                                           motor: m5
-                                          center: [wrist_yaw_x, 0, 0]
+                                          out: [wrist_yaw_x, 0, 0]
                                           z: [0.0001, -0.0001, 1]
+                                          motor_shift: -32.9
                                           range: [-92.5, 92.5]
                                           link:
                                             name: wrist_yaw_link
-                                            mass: 0.236
-                                            shape: {type: ball_rod}
+                                            mass: 0.241
+                                            com: [74.8, 0.2, 3.6]
+                                            shape: {type: ball_rod, ball: false}
 base:
   name: pelvis
-  mass: 0.335
+  mass: 0.141
+  com: [12.7, -12.7, -153.5]
   shape: {type: auto}
   children:
     - {use: leg, prefix: left_}
     - {use: leg, prefix: right_, reflect: [1, -1, 1], joints: {hip_pitch_joint: {sign: -1}, hip_roll_joint: {range: [-170, 30]}, knee_joint: {sign: -1}, ankle_pitch_joint: {sign: -1}}}
     - name: waist_yaw_joint
       motor: m88
-      center: [0, 0, 0]
+      out: [0, 0, 0]
       z: [0, 0, 1]
       range: [-150, 150]
       link:
         name: waist_yaw_link
-        mass: 0.02
-        shape: {type: ball_rod}
+        mass: 0.124
+        com: [6, 0.4, 32.4]
+        shape: {type: ball_rod, ball: false}
         children:
           - name: waist_roll_joint
             motor: m50
             center: [waist_roll_x, 0, waist_roll_z]
             z: [-1, 0, 0]
+            motor_at: [0, 0, 0]
+            motor_on: pelvis
             sign: -1
             range: [-29.79, 29.79]
             link:
               name: waist_roll_link
-              mass: 0.02
-              shape: {type: ball_rod}
+              mass: 0.086
+              shape: {type: ball_rod, ball: false}
               children:
                 - name: waist_pitch_joint
                   motor: m50
                   center: [0, 0, 0]
                   z: [0, 1, 0]
+                  motor_at: [0, 0, 0]
+                  motor_on: pelvis
                   range: [-29.79, 29.79]
                   link:
                     name: torso_link
-                    mass: 6.727
-                    shape: {type: ball_rod}
+                    mass: 7.116
+                    com: [1.8, 0.4, 178.9]
+                    shape: {type: ball_rod, ball: false}
                     children:
                       - {use: arm, prefix: left_}
                       - {use: arm, prefix: right_, reflect: [1, -1, 1], joints: {shoulder_pitch_joint: {sign: -1}, shoulder_roll_joint: {range: [-129, 91], init: -11.46}, elbow_joint: {sign: -1}, wrist_pitch_joint: {sign: -1}}}

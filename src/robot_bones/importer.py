@@ -17,7 +17,7 @@ from pathlib import Path
 import mujoco
 import numpy as np
 
-from .motors import generic_motor
+from .motors import generic_mass, generic_motor
 from .spec import library_dirs
 from .texts import FOOT_RADIUS, foot_offset_desc, offset_desc
 
@@ -41,6 +41,18 @@ class Node:
         self.motor = ""
         self.foot = None  # (pos mm relative to the anchor, radius mm)
         self.mass = 0.0
+        # the source link: mass, centre of mass and the box around its shapes (mm, link frame)
+        self.src_mass, self.src_com, self.box = 0.0, np.zeros(3), (np.zeros(3), np.zeros(3))
+        # where the motor of this joint sits (see ``import_model``)
+        self.mode = "direct"  # "direct": on the joint, or "remote": elsewhere, on the link ``on``
+        self.zs = 0.0  # sign of the motor axis along the source axis; 0: the output points away from the root
+        self.shift = 0.0  # mm a direct motor is slid along its axis
+        self.at = None  # centre of a remote motor in the frame of the link that carries it, mm
+        self.on: Node | None = None  # the link that carries a remote motor; None: the parent link
+        self.canon: Node | None = None  # for a mirrored copy of a limb: the same joint of the limb it copies
+        self.S = np.ones(3)  # the reflection from that limb to this one
+        self.twin: dict = {}  # id(node of that limb) -> node of this limb
+        self.com = None  # where the link's own (structural) mass is centred, mm, link frame; None: at its shapes
 
     @property
     def delta(self):
@@ -231,6 +243,7 @@ def import_model(
     out_dir: Path | None = None,
     ignore=None,
     init=None,
+    verbose=False,
 ) -> Path:
     """Write ``robots/<name>.yaml`` (and ``skins/<name>.rgsk``) from the model at ``xml``.
 
@@ -395,248 +408,524 @@ def import_model(
                 c[2] = geom_low(g) + r
             n.foot = (loc(c) - n.anchor, r * 1000.0)
 
-    # structural mass of each link = source mass minus the motors we add to it
-    def added(n: Node):
-        a = 0.0
-        if n is not base:
-            mo = motors[n.motor]
-            a += mo.properties["mass"] * mo.properties["rotor_mass_frac"]
-        for c in n.children:
-            mo = motors[c.motor]
-            a += mo.properties["mass"] * (1 - mo.properties["rotor_mass_frac"])
-        if n.foot:
-            a += 1200.0 * 4 / 3 * math.pi * (n.foot[1] / 1000.0) ** 3
-        return a
-
+    # ---- what the source says about each link: mass, centre of mass, and the box around its shapes ----
     for n in nodes + [base]:
-        src = float(sum(m.body_mass[b] for b in n.bodies))
-        n.mass = max(src - added(n), 0.02)
+        ms = [float(m.body_mass[b]) for b in n.bodies]
+        n.src_mass = float(sum(ms))
+        if n.src_mass > 0:
+            n.src_com = sum(w * loc(d.xipos[b]) for w, b in zip(ms, n.bodies, strict=True)) / n.src_mass - n.anchor
+        pts = [np.zeros(3)] + [c.anchor - n.anchor for c in n.children]
+        if n.foot:
+            pts.append(n.foot[0])
+        for g in range(m.ngeom):
+            if int(m.geom_bodyid[g]) not in n.bodies or m.geom_type[g] == mujoco.mjtGeom.mjGEOM_PLANE:
+                continue
+            c, h = m.geom_aabb[g, :3], m.geom_aabb[g, 3:]
+            Rg = d.geom_xmat[g].reshape(3, 3)
+            for sx in (-1, 1):
+                for sy in (-1, 1):
+                    for sz in (-1, 1):
+                        pts.append(loc(d.geom_xpos[g] + Rg @ (c + h * [sx, sy, sz])) - n.anchor)
+        n.box = (np.min(pts, axis=0), np.max(pts, axis=0))
 
-    # ---- group mirrored limbs under each link into templates ----
-    params, used_names = [], set()
-    templates = {}
+    # ---- where each motor sits ----
+    # A motor starts on its joint with the output face on the joint point, so that the rods of a leg lie in one
+    # plane. Then the source decides: a motor that a link is too light to carry moves to the link above and drives
+    # its joint from there, and the one motor of a link (or its remote motors together) moves until the link's
+    # centre of mass is the source's. A motor that would have to leave its joint axis for that becomes a remote one.
+    def par(n: Node):
+        return n.parent if n.parent is not None else base
 
-    def pname(base_name, comp):
-        nm = _ident(re.sub(r"(_joint|_Joint)$", "", base_name)) + "_" + comp
-        k, out = 2, nm
-        while out in used_names:
-            out = f"{nm}{k}"
-            k += 1
-        used_names.add(out)
-        return out
+    def carrier(n: Node):
+        return n.on if n.on is not None else par(n)
+
+    def carried(link: Node):
+        return [c for c in nodes if carrier(c) is link]
+
+    def mmass(n: Node):
+        return float(motors[n.motor].properties["mass"])
+
+    def foot_mass(n: Node):
+        """A solid ball at 1200 kg/m^3, and not more than 15 % of the link it is on."""
+        return min(1200.0 * 4 / 3 * math.pi * (n.foot[1] / 1000.0) ** 3, 0.15 * n.src_mass)
+
+    def mmass_of(a: str):
+        return float(motors[a].properties["mass"])
+
+    def mdia(n: Node):
+        return float(motors[n.motor].geometry["d_body"])
+
+    def rfrac(n: Node):
+        return float(motors[n.motor].properties["rotor_mass_frac"])
 
     def motor_z(n: Node):
-        s = 1.0 if float(np.dot(n.axis, n.anchor * [1, 1, 0])) >= -1e-6 else -1.0
+        s = n.zs or (1.0 if float(np.dot(n.axis, n.anchor * [1, 1, 0])) >= -1e-6 else -1.0)
         return n.axis * s, s
 
-    def emit_joint(n: Node, tname, group, strip, ind, lines, prev, in_tpl=False):
-        """Write one template/inline joint. ``strip(name)`` gives the name used inside the template."""
-        jn_ = strip(n.name)
-        comps = []
-        for i, c in enumerate("xyz"):
-            v = float(n.delta[i])
-            if abs(v) < 0.05:
-                comps.append("0")
+    def centre(c: Node):
+        """Centre of the motor of joint ``c`` in the frame of the link that carries it, mm."""
+        if c.mode == "remote":
+            return c.at
+        z, _s = motor_z(c)
+        return c.anchor - par(c).anchor + z * (c.shift - motors[c.motor].total_len / 2.0)
+
+    def added(n: Node):
+        """Mass of the motor parts and the foot on link ``n``; the rest of the source mass is its structure."""
+        a = 0.0
+        if n is not base and n.mode == "direct":
+            a += mmass(n) * rfrac(n)
+        for c in carried(n):
+            a += mmass(c) * (1.0 if c.mode == "remote" else 1.0 - rfrac(c))
+        if n.foot:
+            a += foot_mass(n)
+        return a
+
+    def settle():
+        """Mirrored copies of a limb follow the limb they copy; then every link gets its structural mass."""
+        for nb in nodes:
+            nc = nb.canon
+            if nc is None:
                 continue
-            p = pname(jn_, c)
-            lo, hi = sorted((v * 0.5, v * 1.6))
-            params.append((p, v, lo, hi, "mm", offset_desc(c, jn_, prev), group))
-            comps.append(p)
-        z, s = motor_z(n)
-        pad = "  " * ind
-        lines.append(f"{pad}- name: {jn_}")
-        lines.append(f"{pad}  motor: {n.motor}")
-        lines.append(f"{pad}  center: [{', '.join(comps)}]")
-        lines.append(f"{pad}  z: {_vec(z)}")
-        if s < 0:
-            lines.append(f"{pad}  sign: -1")
-        if n.range is not None:
-            lines.append(f"{pad}  range: [{_n(n.range[0], 2)}, {_n(n.range[1], 2)}]")
-        if abs(n.init) > 1e-6:
-            lines.append(f"{pad}  init: {_n(n.init, 2)}")
-        lines.append(f"{pad}  link:")
-        lines.append(f"{pad}    name: {strip(n.link)}")
-        lines.append(f"{pad}    mass: {_n(n.mass)}")
-        lines.append(f"{pad}    shape: {{type: ball_rod}}")
-        if n.foot is not None:
-            fc = []
-            for i, c in enumerate("xyz"):
-                v = float(n.foot[0][i])
-                if abs(v) < 0.05:
-                    fc.append("0")
+            nb.mode, nb.shift = nc.mode, nc.shift
+            nb.at = None if nc.at is None else nb.S * nc.at
+            nb.on = None if nc.on is None else nb.twin.get(id(nc.on), nc.on)
+            nb.zs = 1.0 if float(np.dot(nb.S * motor_z(nc)[0], nb.axis)) >= 0 else -1.0
+            nb.com = None if nc.com is None else nb.S * nc.com
+        for n in nodes + [base]:
+            n.mass = max(n.src_mass - added(n), 0.002)
+
+    def clamp(p, link: Node):
+        return np.minimum(np.maximum(p, link.box[0]), link.box[1])
+
+    def lift_motors() -> bool:
+        """Move the motors a link cannot carry to the link above (leaves first). False if a link, in the end the
+        root, is left with more motor than it weighs."""
+        ok = True
+        for n in reversed(nodes):
+            if n.canon is not None:
+                continue
+            while n.src_mass - added(n) < 0.002:
+                here = carried(n)
+                if here:
+                    c = max(here, key=mmass)  # the heaviest: a motor of the next joint, or one lifted to here before
+                    c.at = 0.5 * (n.anchor - par(n).anchor)  # half-way along the link above, for a start
+                    c.on = par(n)
+                elif n.mode == "direct":
+                    c = n  # its own motor keeps its place on the link above and takes its output flange back
+                    c.at = centre(n)
+                else:
+                    ok = False
+                    break
+                c.mode, c.shift = "remote", 0.0
+                settle()
+        return ok and base.src_mass - added(base) >= 0.002
+
+    def measure(text):
+        """Of every link of the robot that ``text`` describes: mass (kg), centre of mass (mm, link frame), and the
+        same two for its structure alone."""
+        import tempfile
+
+        from .mjcf import build
+        from .shapes import mass_centre
+        from .spec import load_spec, resolve
+
+        with tempfile.TemporaryDirectory() as tmp:
+            f = Path(tmp) / f"{name}.yaml"
+            f.write_text(text, encoding="utf-8")
+            robot = resolve(load_spec(f))
+            bm = build(robot, scene=False, floating=False).model
+        own = {link.name: mass_centre(link.mass_prims) for link in robot.links()}  # the structure by itself
+        return {
+            bm.body(i).name: (float(bm.body_mass[i]), bm.body_ipos[i] * 1000.0, *own[bm.body(i).name])
+            for i in range(1, bm.nbody)
+        }
+
+    def follow_com(text, convert: bool) -> float:
+        """One round: move the free motors of every link towards the source's centre of mass. Returns the largest
+        move, mm. With ``convert`` the motors stay where they are and those that the centre of mass wants away from
+        their joint become remote motors; the return value is then the number of them."""
+        got = measure(text)
+        moved = 0.0
+        for n in nodes:
+            if n.canon is not None or n.src_mass <= 0:
+                continue
+            mass, com, own_mass = got[n.link][:3]
+            err = (n.src_com - com) * mass
+            mine = [c for c in carried(n) if c.canon is None]
+            remote = [c for c in mine if c.mode == "remote"]
+            if remote and not convert:
+                delta = err / sum(mmass(c) for c in remote)
+                for c in remote:
+                    new = clamp(c.at + delta, n)
+                    moved = max(moved, float(np.linalg.norm(new - c.at)))
+                    c.at = new
+            elif not remote and len(mine) == 1 and len(carried(n)) == 1:
+                c = mine[0]
+                z, _s = motor_z(c)
+                stator = mmass(c) * (1.0 - rfrac(c))
+                delta = err / stator
+                along = float(np.dot(delta, z))
+                if convert:
+                    # A motor becomes a remote one if the centre of mass wants it off its joint axis by more than
+                    # 0.6 of its diameter, in the half of the link next to the joint above, and if the motor is not
+                    # a small part of the link (then the centre of mass says little about the motor).
+                    want, joint = centre(c) + delta, c.anchor - n.anchor
+                    far = float(np.linalg.norm(delta - along * z)) > 0.6 * mdia(c)
+                    up = float(np.dot(want, joint)) < 0.5 * float(np.dot(joint, joint))
+                    if far and up and stator >= 0.5 * own_mass:
+                        c.at = clamp(want, n)
+                        c.mode, c.shift, moved = "remote", 0.0, moved + 1
                     continue
-                p = pname(strip(n.link) + "_foot", c)
+                here = centre(c)
+                step = float(np.dot(clamp(here + along * z, n) - here, z))
+                c.shift += step
+                moved = max(moved, abs(step))
+                t = c.shift - motors[c.motor].total_len / 2.0  # the motor centre, from the joint point along z
+                if t > 0:  # the centre is past the joint point: turn the motor round so its output faces the joint
+                    c.zs = -motor_z(c)[1]
+                    c.shift = motors[c.motor].total_len / 2.0 - t
+        settle()
+        return moved
+
+    def make_room():
+        """Slide back the motors that were not placed by a centre of mass (several on one link, the root) where the
+        next link carries a motor on their output face."""
+        for n in nodes:
+            if n.canon is not None or n.mode != "direct":
+                continue
+            p = par(n)
+            if p is not base and len(carried(p)) == 1:
+                continue  # placed by the centre of mass of its link
+            z, _s = motor_z(n)
+            r = motors[n.motor].geometry["d_body"] / 2.0
+            for c in carried(n):
+                q = centre(c)
+                t = float(np.dot(q, z))
+                if float(np.linalg.norm(q - t * z)) > r:
+                    continue
+                mo = motors[c.motor]
+                side = abs(float(np.dot(motor_z(c)[0], z))) < 0.7  # the next motor lies across this one's axis
+                reach = mo.geometry["d_body"] / 2.0 if side else mo.total_len / 2.0
+                if -2.0 * mo.geometry["d_body"] < t - reach < n.shift:
+                    n.shift = t - reach
+        settle()
+
+    def render():
+        """The robot file as text, for the motor places the nodes hold now."""
+        # ---- group mirrored limbs under each link into templates ----
+        params, used_names = [], set()
+        templates = {}
+
+        def pname(base_name, comp):
+            nm = _ident(re.sub(r"(_joint|_Joint)$", "", base_name)) + "_" + comp
+            k, out = 2, nm
+            while out in used_names:
+                out = f"{nm}{k}"
+                k += 1
+            used_names.add(out)
+            return out
+
+        def shift_text(n: Node, z, comps):
+            """The shift as a number, or as a formula that keeps the motor where it is on the link that carries it
+            when the joint point moves along the motor axis: for a motor that sits nearer that link's origin than the
+            joint."""
+            k = int(np.argmax(np.abs(z)))
+            v, s = float(n.delta[k]), float(np.sign(z[k]))
+            ck = v + s * (n.shift - motors[n.motor].total_len / 2.0)
+            if abs(z[k]) < 0.999 or comps[k] == "0" or abs(ck) >= abs(ck - v):
+                return _n(n.shift, 1)
+            return f"{_n(n.shift + s * v, 1)} {'-' if s > 0 else '+'} {comps[k]}"
+
+        def emit_joint(n: Node, tname, group, strip, ind, lines, prev, in_tpl=False):
+            """Write one template/inline joint. ``strip(name)`` gives the name used inside the template."""
+            jn_ = strip(n.name)
+            comps = []
+            for i, c in enumerate("xyz"):
+                v = float(n.delta[i])
+                if abs(v) < 0.05:
+                    comps.append("0")
+                    continue
+                p = pname(jn_, c)
                 lo, hi = sorted((v * 0.5, v * 1.6))
-                params.append((p, v, lo, hi, "mm", foot_offset_desc(c, jn_), group))
-                fc.append(p)
-            pr = pname(strip(n.link) + "_foot", "r")
-            params.append((pr, n.foot[1], n.foot[1] * 0.5, n.foot[1] * 2, "mm", FOOT_RADIUS, group))
-            lines.append(f"{pad}    foot: {{pos: [{', '.join(fc)}], r: {pr}}}")
-        if n.children:
-            lines.append(f"{pad}    children:")
-            emit_children(n, strip, ind + 3, lines, group, jn_, inside=in_tpl)
-
-    def emit_children(parent: Node, strip, ind, lines, group, prev, inside=False):
-        kids = list(parent.children)
-        done = set()
-        pad = "  " * ind
-        for a in kids:
-            if id(a) in done:
-                continue
-            mates = []
-            if not inside:
-                for b in kids:
-                    if b is a or id(b) in done:
+                params.append((p, v, lo, hi, "mm", offset_desc(c, jn_, prev), group))
+                comps.append(p)
+            z, s = motor_z(n)
+            pad = "  " * ind
+            lines.append(f"{pad}- name: {jn_}")
+            lines.append(f"{pad}  motor: {n.motor}")
+            if n.mode == "remote":
+                lines.append(f"{pad}  center: [{', '.join(comps)}]")
+                lines.append(f"{pad}  z: {_vec(z)}")
+                lines.append(f"{pad}  motor_at: [{', '.join(_n(x, 1) for x in n.at)}]")
+                if n.on is not None and n.on is not par(n):
+                    lines.append(f"{pad}  motor_on: {strip(n.on.link)}")
+            else:
+                lines.append(f"{pad}  out: [{', '.join(comps)}]")
+                lines.append(f"{pad}  z: {_vec(z)}")
+                if abs(n.shift) > 0.05:
+                    lines.append(f"{pad}  motor_shift: {shift_text(n, z, comps)}")
+            if s < 0:
+                lines.append(f"{pad}  sign: -1")
+            if n.range is not None:
+                lines.append(f"{pad}  range: [{_n(n.range[0], 2)}, {_n(n.range[1], 2)}]")
+            if abs(n.init) > 1e-6:
+                lines.append(f"{pad}  init: {_n(n.init, 2)}")
+            lines.append(f"{pad}  link:")
+            lines.append(f"{pad}    name: {strip(n.link)}")
+            lines.append(f"{pad}    mass: {_n(n.mass)}")
+            if n.com is not None:
+                lines.append(f"{pad}    com: [{', '.join(_n(x, 1) for x in n.com)}]")
+            lines.append(f"{pad}    shape: {{type: ball_rod, ball: false}}")
+            if n.foot is not None:
+                fc = []
+                for i, c in enumerate("xyz"):
+                    v = float(n.foot[0][i])
+                    if abs(v) < 0.05:
+                        fc.append("0")
                         continue
-                    for S in REFLECTIONS:
-                        if _match(a, b, S):
-                            mates.append((b, S))
-                            break
-            if not mates:
-                done.add(id(a))
-                emit_joint(a, None, group if inside else _group(a), strip, ind, lines, prev, in_tpl=inside)
-                continue
-            members = [(a, np.ones(3))] + mates
-            # canonical limb: left (y > 0) and front (x > 0) if there is one
-            members.sort(key=lambda t: (-np.sign(round(t[0].delta[1], 1)), -np.sign(round(t[0].delta[0], 1))))
-            canon = members[0][0]
-            Sc = members[0][1]
-            tname = _tpl_name(canon, templates)
-            cn = [n.name for n in canon.walk()] + [n.link for n in canon.walk()]
-            cpre = _common_prefix(cn)
+                    p = pname(strip(n.link) + "_foot", c)
+                    lo, hi = sorted((v * 0.5, v * 1.6))
+                    params.append((p, v, lo, hi, "mm", foot_offset_desc(c, jn_), group))
+                    fc.append(p)
+                pr = pname(strip(n.link) + "_foot", "r")
+                params.append((pr, n.foot[1], n.foot[1] * 0.5, n.foot[1] * 2, "mm", FOOT_RADIUS, group))
+                lines.append(f"{pad}    foot: {{pos: [{', '.join(fc)}], r: {pr}, mass: {_n(foot_mass(n))}}}")
+            if n.children:
+                lines.append(f"{pad}    children:")
+                emit_children(n, strip, ind + 3, lines, group, jn_, inside=in_tpl)
 
-            def cstrip(s, p=cpre):
-                return s[len(p) :] if p and s.startswith(p) else s
+        def emit_children(parent: Node, strip, ind, lines, group, prev, inside=False):
+            kids = list(parent.children)
+            done = set()
+            pad = "  " * ind
+            for a in kids:
+                if id(a) in done:
+                    continue
+                mates = []
+                if not inside:
+                    for b in kids:
+                        if b is a or id(b) in done:
+                            continue
+                        for S in REFLECTIONS:
+                            if _match(a, b, S):
+                                mates.append((b, S))
+                                break
+                if not mates:
+                    done.add(id(a))
+                    emit_joint(a, None, group if inside else _group(a), strip, ind, lines, prev, in_tpl=inside)
+                    continue
+                members = [(a, np.ones(3))] + mates
+                # canonical limb: left (y > 0) and front (x > 0) if there is one
+                members.sort(key=lambda t: (-np.sign(round(t[0].delta[1], 1)), -np.sign(round(t[0].delta[0], 1))))
+                canon = members[0][0]
+                Sc = members[0][1]
+                tname = _tpl_name(canon, templates)
+                cn = [n.name for n in canon.walk()] + [n.link for n in canon.walk()]
+                cpre = _common_prefix(cn)
 
-            tl = []
-            emit_joint(canon, tname, _group(canon), cstrip, 1, tl, None if parent is base else prev, in_tpl=True)
-            templates[tname] = tl
-            for b, Sb in members:
-                done.add(id(b))
-                S = Sb * Sc  # canonical -> this member
-                bn = [n.name for n in b.walk()] + [n.link for n in b.walk()]
-                bpre = _common_prefix(bn)
-                item = [f"use: {tname}"]
-                same = cpre and bpre and all(x[len(bpre) :] == y[len(cpre) :] for x, y in zip(bn, cn, strict=False))
-                if same:
-                    item.append(f"prefix: {bpre}")
-                elif b is not canon or not cpre:
-                    mp = ", ".join(f"{cstrip(y)}: {x}" for x, y in zip(bn, cn, strict=False) if cstrip(y) != x)
-                    if mp:
-                        item.append(f"names: {{{mp}}}")
-                elif cpre:
-                    item.append(f"prefix: {cpre}")
-                if not np.allclose(S, 1):
-                    item.append(f"reflect: [{', '.join(str(int(x)) for x in S)}]")
-                ov = []
-                for nc, nb in zip(canon.walk(), b.walk(), strict=False):
-                    o = []
-                    zc, sc_ = motor_z(nc)
-                    sb = float(np.sign(np.dot(S * zc, nb.axis)))
-                    if sb != sc_:
-                        o.append(f"sign: {int(sb)}")
-                    if nb.range is not None and (nc.range is None or max(abs(np.subtract(nb.range, nc.range))) > 0.05):
-                        o.append(f"range: [{_n(nb.range[0], 2)}, {_n(nb.range[1], 2)}]")
-                    if abs(nb.init - nc.init) > 0.01:
-                        o.append(f"init: {_n(nb.init, 2)}")
-                    if o:
-                        ov.append(f"{cstrip(nc.name)}: {{{', '.join(o)}}}")
-                if ov:
-                    item.append(f"joints: {{{', '.join(ov)}}}")
-                lines.append(f"{pad}- {{{', '.join(item)}}}")
+                def cstrip(s, p=cpre):
+                    return s[len(p) :] if p and s.startswith(p) else s
 
-    def _group(n: Node):
-        s = " ".join(x.name.lower() for x in n.walk())
-        if any(k in s for k in ("shoulder", "elbow", "wrist")):
-            return "Arm"
-        if any(k in s for k in ("hip", "knee", "thigh", "calf", "haa", "hfe", "kfe", "ankle", "abad", "_hx", "_kn")):
-            return "Leg"
-        if any(k in s for k in ("waist", "torso", "head", "neck")):
-            return "Torso"
-        return "Chain"
+                tl = []
+                emit_joint(canon, tname, _group(canon), cstrip, 1, tl, None if parent is base else prev, in_tpl=True)
+                templates[tname] = tl
+                for b, Sb in members:
+                    done.add(id(b))
+                    S = Sb * Sc  # canonical -> this member
+                    if b is not canon:
+                        twin = {id(x): y for x, y in zip(canon.walk(), b.walk(), strict=False)}
+                        for x, y in zip(canon.walk(), b.walk(), strict=False):
+                            y.canon, y.S, y.twin = x, S, twin
+                    bn = [n.name for n in b.walk()] + [n.link for n in b.walk()]
+                    bpre = _common_prefix(bn)
+                    item = [f"use: {tname}"]
+                    same = cpre and bpre and all(x[len(bpre) :] == y[len(cpre) :] for x, y in zip(bn, cn, strict=False))
+                    if same:
+                        item.append(f"prefix: {bpre}")
+                    elif b is not canon or not cpre:
+                        mp = ", ".join(f"{cstrip(y)}: {x}" for x, y in zip(bn, cn, strict=False) if cstrip(y) != x)
+                        if mp:
+                            item.append(f"names: {{{mp}}}")
+                    elif cpre:
+                        item.append(f"prefix: {cpre}")
+                    if not np.allclose(S, 1):
+                        item.append(f"reflect: [{', '.join(str(int(x)) for x in S)}]")
+                    ov = []
+                    for nc, nb in zip(canon.walk(), b.walk(), strict=False):
+                        o = []
+                        zc, sc_ = motor_z(nc)
+                        sb = float(np.sign(np.dot(S * zc, nb.axis)))
+                        if sb != sc_:
+                            o.append(f"sign: {int(sb)}")
+                        if nb.range is not None and (
+                            nc.range is None or max(abs(np.subtract(nb.range, nc.range))) > 0.05
+                        ):
+                            o.append(f"range: [{_n(nb.range[0], 2)}, {_n(nb.range[1], 2)}]")
+                        if abs(nb.init - nc.init) > 0.01:
+                            o.append(f"init: {_n(nb.init, 2)}")
+                        if o:
+                            ov.append(f"{cstrip(nc.name)}: {{{', '.join(o)}}}")
+                    if ov:
+                        item.append(f"joints: {{{', '.join(ov)}}}")
+                    lines.append(f"{pad}- {{{', '.join(item)}}}")
 
-    def _tpl_name(n: Node, existing):
-        base_name = {"Arm": "arm", "Leg": "leg", "Torso": "torso"}.get(_group(n), "limb")
-        nm, k = base_name, 2
-        while nm in existing:
-            nm = f"{base_name}{k}"
-            k += 1
-        existing[nm] = None
-        return nm
+        def _group(n: Node):
+            s = " ".join(x.name.lower() for x in n.walk())
+            if any(k in s for k in ("shoulder", "elbow", "wrist")):
+                return "Arm"
+            if any(
+                k in s for k in ("hip", "knee", "thigh", "calf", "haa", "hfe", "kfe", "ankle", "abad", "_hx", "_kn")
+            ):
+                return "Leg"
+            if any(k in s for k in ("waist", "torso", "head", "neck")):
+                return "Torso"
+            return "Chain"
 
-    body_lines = []
-    emit_children(base, lambda s: s, 2, body_lines, "Chain", None)
+        def _tpl_name(n: Node, existing):
+            base_name = {"Arm": "arm", "Leg": "leg", "Torso": "torso"}.get(_group(n), "limb")
+            nm, k = base_name, 2
+            while nm in existing:
+                nm = f"{base_name}{k}"
+                k += 1
+            existing[nm] = None
+            return nm
 
-    # ---- write the YAML ----
-    label = label or name
-    src_mass = float(sum(m.body_mass[b] for b in bodies))
-    lens = [float(np.linalg.norm(n.delta)) for n in nodes if n.parent is not None]
-    rod = float(np.clip(0.09 * (np.mean(lens) if lens else 200.0), 12, 36))
-    out = [
-        f'# Written by "bones import" from {source or Path(xml).name}. You can edit the parameters; '
-        "importing again overwrites this file.",
-        f"name: {name}",
-        f"label: {label}",
-    ]
-    if description:
-        out.append(f"description: {json.dumps(description, ensure_ascii=False)}")
-    if zh:
-        out.append("zh:")
-        out += [f"  {k}: {v}" for k, v in zh.items() if k in ("label", "description")]
-    meta = ["kind: benchmark", f"order: {order}", f'source: "{source or Path(xml).name}"']
-    if license:
-        meta.append(f'license: "{license}"')
-    out.append("meta:")
-    out += [f"  {x}" for x in meta]
-    compare_line = f"  compare: {{mass_src: {_n(src_mass)}, ndof_src: {len(nodes)}}}"
-    out.append(compare_line)
-    out.append(
-        "  # A point on each joint axis and the axis direction at the source model's zero pose (base frame, mm), "
-        "for checking"
-    )
-    out.append("  source_joints:")
-    for n in nodes:
-        out.append(f"    {n.name}: [{', '.join(_n(x, 2) for x in n.anchor)}, {', '.join(_n(x, 4) for x in n.axis)}]")
-    opts = [
-        f"floating: {'true' if floating else 'false'}",
-        "mirror_axes: false",
-        f"rod_diameter: {_n(rod, 1)}",
-        "ball_scale: 0.9",
-    ]
-    if not floating:
-        opts.append(f"base_height: {_n(p0[2] * 1000, 1)}")
-    out.append(f"options: {{{', '.join(opts)}}}")
-    out.append("params:")
-    w = max(len(p[0]) for p in params) if params else 4
-    for p, v, lo, hi, _unit, desc, group in params:
-        fields = f"value: {_n(v, 2)}, min: {_n(lo, 1)}, max: {_n(hi, 1)}, desc: {desc}, group: {group}"
-        out.append(f"  {p + ':':{w + 1}s} {{{fields}}}")
-    out.append("motors:")
-    for t, a in alias.items():
-        users = sum(1 for n in nodes if n.motor == a)
-        out.append(f"  {a}: {{generic: {{tau_peak: {_n(t, 2)}}}}}   # {users} joints")
-    if any(v for v in templates.values()):
-        out.append("templates:")
-        for tn, tl in templates.items():
-            out.append(f"  {tn}:")
-            first = tl[0].replace("- name:", "  name:", 1)
-            out.append("  " + first)
-            out += ["  " + x for x in tl[1:]]
-    out.append("base:")
-    out.append(f"  name: {base.link}")
-    out.append(f"  mass: {_n(base.mass)}")
-    if floating and len(base.children) >= 3:
-        out.append("  shape: {type: auto}")
-    else:
-        out.append("  shapes:")
-        out.append("    - {type: ball_rod}")
+        body_lines = []
+        emit_children(base, lambda s: s, 2, body_lines, "Chain", None)
+
+        # ---- write the YAML ----
+        src_mass = float(sum(m.body_mass[b] for b in bodies))
+        lens = [float(np.linalg.norm(n.delta)) for n in nodes if n.parent is not None]
+        rod = float(np.clip(0.09 * (np.mean(lens) if lens else 200.0), 12, 36))
+        out = [
+            f'# Written by "bones import" from {source or Path(xml).name}. You can edit the parameters; '
+            "importing again overwrites this file.",
+            f"name: {name}",
+            f"label: {label or name}",
+        ]
+        if description:
+            out.append(f"description: {json.dumps(description, ensure_ascii=False)}")
+        if zh:
+            out.append("zh:")
+            out += [f"  {k}: {v}" for k, v in zh.items() if k in ("label", "description")]
+        meta = ["kind: benchmark", f"order: {order}", f'source: "{source or Path(xml).name}"']
+        if license:
+            meta.append(f'license: "{license}"')
+        out.append("meta:")
+        out += [f"  {x}" for x in meta]
+        compare_line = f"  compare: {{mass_src: {_n(src_mass)}, ndof_src: {len(nodes)}}}"
+        out.append(compare_line)
+        out.append(
+            "  # A point on each joint axis and the axis direction at the source model's zero pose (base frame, mm), "
+            "for checking"
+        )
+        out.append("  source_joints:")
+        for n in nodes:
+            out.append(
+                f"    {n.name}: [{', '.join(_n(x, 2) for x in n.anchor)}, {', '.join(_n(x, 4) for x in n.axis)}]"
+            )
+        opts = [
+            f"floating: {'true' if floating else 'false'}",
+            "mirror_axes: false",
+            f"rod_diameter: {_n(rod, 1)}",
+            "ball_scale: 0.9",
+        ]
         if not floating:
-            out.append("    - {type: cylinder, p0: [0, 0, 0], p1: [0, 0, 12], r: 70}")
-    out.append("  children:")
-    out += body_lines
+            opts.append(f"base_height: {_n(p0[2] * 1000, 1)}")
+        out.append(f"options: {{{', '.join(opts)}}}")
+        out.append("params:")
+        w = max(len(p[0]) for p in params) if params else 4
+        for p, v, lo, hi, _unit, desc, group in params:
+            fields = f"value: {_n(v, 2)}, min: {_n(lo, 1)}, max: {_n(hi, 1)}, desc: {desc}, group: {group}"
+            out.append(f"  {p + ':':{w + 1}s} {{{fields}}}")
+        out.append("motors:")
+        for t, a in alias.items():
+            users = sum(1 for n in nodes if n.motor == a)
+            given = "" if motors[a].properties["mass"] == generic_mass(t) else f", mass: {_n(mmass_of(a), 3)}"
+            out.append(f"  {a}: {{generic: {{tau_peak: {_n(t, 2)}{given}}}}}   # {users} joints")
+        if any(v for v in templates.values()):
+            out.append("templates:")
+            for tn, tl in templates.items():
+                out.append(f"  {tn}:")
+                first = tl[0].replace("- name:", "  name:", 1)
+                out.append("  " + first)
+                out += ["  " + x for x in tl[1:]]
+        out.append("base:")
+        out.append(f"  name: {base.link}")
+        out.append(f"  mass: {_n(base.mass)}")
+        if base.com is not None:
+            out.append(f"  com: [{', '.join(_n(x, 1) for x in base.com)}]")
+        if floating and len(base.children) >= 3:
+            out.append("  shape: {type: auto}")
+        else:
+            out.append("  shapes:")
+            out.append("    - {type: ball_rod}")
+            if not floating:
+                out.append("    - {type: cylinder, p0: [0, 0, 0], p1: [0, 0, 12], r: 70}")
+        out.append("  children:")
+        out += body_lines
+        return "\n".join(out) + "\n", compare_line, src_mass
+
+    text, compare_line, src_mass = render()  # this first pass also finds the mirrored limbs
+    # Motors as heavy as the trend says may weigh more than the links that carry them. Then all motors of this robot
+    # are made lighter, in steps of a tenth, until the links can carry them.
+    for scale in (1.0, 0.9, 0.8, 0.7, 0.6, 0.5, 0.4, 0.3):
+        for t, a in alias.items():
+            motors[a] = generic_motor(a, t, mass=None if scale == 1.0 else scale * generic_mass(t))
+        for n in nodes:
+            n.mode, n.shift, n.at, n.on, n.zs = "direct", 0.0, None, None, 0.0
+        settle()
+        if lift_motors():
+            break
+    if scale < 1.0:
+        notes.append(f"motors {scale:g} times as heavy as the trend, so that the links can carry them")
+
+    def converge():
+        for _ in range(12):
+            if follow_com(render()[0], False) < 0.2:
+                break
+
+    converge()  # every motor on its joint, slid along its axis
+    if follow_com(render()[0], True):
+        converge()  # the remote ones find their place
+    make_room()
+    for n in nodes:  # a remote motor that ended within its diameter of the axis of the joint above goes onto it
+        link = carrier(n)
+        if n.canon is None and n.mode == "remote" and link is not base and link.mode == "direct":
+            u = motor_z(link)[0]
+            off = n.at - u * float(np.dot(n.at, u))
+            if abs(float(np.dot(motor_z(n)[0], u))) > 0.9 and np.linalg.norm(off) < mdia(n):
+                n.at = n.at - off
+    settle()
+    # What the motors could not explain is the structure's: every link says where its own mass is centred.
+    text, compare_line, src_mass = render()
+    got = measure(text)
+    for n in nodes + [base]:
+        if n.canon is not None or n.src_mass <= 0:
+            continue
+        mass, com, own_mass, own_com = got[n.link]
+        if own_mass < 0.01:
+            continue
+        want = clamp(own_com + (n.src_com - com) * mass / own_mass, n)
+        if float(np.linalg.norm(want - own_com)) > 0.5:
+            n.com = want
+    settle()
+    text, compare_line, src_mass = render()
+    got = measure(text)
+    errs = {n.link: float(np.linalg.norm(got[n.link][1] - n.src_com)) for n in nodes + [base] if n.src_mass > 0}
+    # a mirrored copy of a limb follows the limb it copies, also where the source is not mirrored exactly
+    com_err = max(errs[n.link] for n in nodes + [base] if n.canon is None and n.link in errs)
+    if verbose:
+        for n in nodes + [base]:
+            where = "" if n is base else f"  motor {n.mode} on {carrier(n).link}"
+            print(f"    {n.link:26s} {n.src_mass:7.3f} kg  centre of mass off by {errs.get(n.link, 0):5.1f} mm{where}")
+    for n in nodes:
+        if n.mode == "remote":
+            notes.append(f"the motor of {n.name} sits on {carrier(n).link}")
+
     path = Path(out_dir or library_dirs("robots")[0]) / f"{name}.yaml"
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text("\n".join(out) + "\n", encoding="utf-8")
+    path.write_text(text, encoding="utf-8")
 
     # ---- appearance meshes ----
     if skin:
@@ -645,13 +934,15 @@ def import_model(
     # ---- compare with the source ----
     cmp_ = compare(path)
     errors = f"max_joint_err_mm: {_n(cmp_['max_joint_err_mm'], 4)}, max_axis_err_deg: {_n(cmp_['max_axis_err_deg'], 4)}"
+    errors += f", max_com_err_mm: {_n(com_err, 1)}"
     text = path.read_text(encoding="utf-8").replace(compare_line, f"{compare_line[:-1]}, {errors}}}")
     path.write_text(text, encoding="utf-8")
     if notes:
         print("  note:", "; ".join(sorted(set(notes))))
     print(
         f"  {name}: {len(nodes)} joints, source mass {src_mass:.2f} kg, generated {cmp_['mass']:.2f} kg, "
-        f"max joint error {cmp_['max_joint_err_mm']:.4f} mm, axis {cmp_['max_axis_err_deg']:.4f} deg"
+        f"max joint error {cmp_['max_joint_err_mm']:.4f} mm, axis {cmp_['max_axis_err_deg']:.4f} deg, "
+        f"link centre of mass within {com_err:.1f} mm"
     )
     return path
 

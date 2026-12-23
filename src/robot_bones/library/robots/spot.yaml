@@ -9,7 +9,7 @@ meta:
   order: 25
   source: "MuJoCo Menagerie boston_dynamics_spot"
   license: "BSD-3-Clause"
-  compare: {mass_src: 50.34, ndof_src: 12, max_joint_err_mm: 0, max_axis_err_deg: 0}
+  compare: {mass_src: 50.34, ndof_src: 12, max_joint_err_mm: 0, max_axis_err_deg: 0, max_com_err_mm: 0}
   # A point on each joint axis and the axis direction at the source model's zero pose (base frame, mm), for checking
   source_joints:
     fl_hx: [297.85, 55, 0, 1, 0, 0]
@@ -51,76 +51,89 @@ templates:
   leg:
       name: hx
       motor: m45
-      center: [hx_x, hx_y, 0]
+      out: [hx_x, hx_y, 0]
       z: [1, 0, 0]
+      motor_shift: -48.2
       range: [-45, 45]
       link:
         name: hip
         mass: 0.856
-        shape: {type: ball_rod}
+        com: [-5.7, 37.6, 0.2]
+        shape: {type: ball_rod, ball: false}
         children:
           - name: hy
             motor: m45
-            center: [0, hy_y, 0]
+            out: [0, hy_y, 0]
             z: [0, 1, 0]
+            motor_shift: 12.7 - hy_y
             range: [-51.5, 131.5]
             init: 59.59
             link:
               name: uleg
-              mass: 0.872
-              shape: {type: ball_rod}
+              mass: 0.718
+              shape: {type: ball_rod, ball: false}
               children:
                 - name: kn
                   motor: m115
                   center: [kn_x, 0, kn_z]
-                  z: [0, 1, 0]
+                  z: [0, -1, 0]
+                  motor_at: [3.4, 19.3, -127.9]
+                  sign: -1
                   range: [-160.02, -14.58]
                   init: -103.13
                   link:
                     name: lleg
-                    mass: 0.156
-                    shape: {type: ball_rod}
-                    foot: {pos: [lleg_foot_x, lleg_foot_y, lleg_foot_z], r: lleg_foot_r}
+                    mass: 0.31
+                    com: [2.3, -0.1, -155.3]
+                    shape: {type: ball_rod, ball: false}
+                    foot: {pos: [lleg_foot_x, lleg_foot_y, lleg_foot_z], r: lleg_foot_r, mass: 0.04}
   leg2:
       name: hx
       motor: m45
-      center: [hx_x2, hx_y2, 0]
+      out: [hx_x2, hx_y2, 0]
       z: [-1, 0, 0]
+      motor_shift: -48.2
       sign: -1
       range: [-45, 45]
       link:
         name: hip
         mass: 0.856
-        shape: {type: ball_rod}
+        com: [5.7, 37.6, -0.2]
+        shape: {type: ball_rod, ball: false}
         children:
           - name: hy
             motor: m45
-            center: [0, hy_y2, 0]
+            out: [0, hy_y2, 0]
             z: [0, 1, 0]
+            motor_shift: 12.7 - hy_y2
             range: [-51.5, 131.5]
             init: 59.59
             link:
               name: uleg
-              mass: 0.872
-              shape: {type: ball_rod}
+              mass: 0.718
+              shape: {type: ball_rod, ball: false}
               children:
                 - name: kn
                   motor: m115
                   center: [kn_x2, 0, kn_z2]
-                  z: [0, 1, 0]
+                  z: [0, -1, 0]
+                  motor_at: [3.4, 19.3, -127.9]
+                  sign: -1
                   range: [-160.02, -14.16]
                   init: -103.13
                   link:
                     name: lleg
-                    mass: 0.156
-                    shape: {type: ball_rod}
-                    foot: {pos: [lleg_foot_x2, lleg_foot_y2, lleg_foot_z2], r: lleg_foot_r2}
+                    mass: 0.31
+                    com: [2.3, -0.1, -155.3]
+                    shape: {type: ball_rod, ball: false}
+                    foot: {pos: [lleg_foot_x2, lleg_foot_y2, lleg_foot_z2], r: lleg_foot_r2, mass: 0.04}
 base:
   name: body
   mass: 29.893
+  com: [7, -0.1, 1]
   shape: {type: auto}
   children:
     - {use: leg, prefix: fl_}
-    - {use: leg, prefix: fr_, reflect: [1, -1, 1], joints: {hy: {sign: -1, range: [-51.5, 128.55]}, kn: {sign: -1, range: [-160.02, -14.65]}}}
+    - {use: leg, prefix: fr_, reflect: [1, -1, 1], joints: {hy: {sign: -1, range: [-51.5, 128.55]}, kn: {sign: 1, range: [-160.02, -14.65]}}}
     - {use: leg2, prefix: hl_}
-    - {use: leg2, prefix: hr_, reflect: [1, -1, 1], joints: {hy: {sign: -1}, kn: {sign: -1, range: [-160.02, -14.23]}}}
+    - {use: leg2, prefix: hr_, reflect: [1, -1, 1], joints: {hy: {sign: -1}, kn: {sign: 1, range: [-160.02, -14.23]}}}

@@ -66,12 +66,12 @@ uv run bones serve --open
 | --- | --- | --- | --- |
 | `motor_demo` | One RS06 motor with an arm | 1 | 1.21 kg |
 | `asimpledog` | ASimpleDog | 16 | 15.70 kg |
-| `go2`, `b2` | Unitree Go2 and B2 | 12 | 15.21 kg, 83.50 kg |
-| `anymal_b`, `anymal_c` | ANYbotics ANYmal B and C | 12 | 33.33 kg, 44.97 kg |
-| `mini_cheetah` | MIT Mini Cheetah | 12 | 12.61 kg |
+| `go2`, `b2` | Unitree Go2 and B2 | 12 | 15.20 kg, 83.50 kg |
+| `anymal_b`, `anymal_c` | ANYbotics ANYmal B and C | 12 | 33.33 kg, 44.96 kg |
+| `mini_cheetah` | MIT Mini Cheetah | 12 | 12.39 kg |
 | `spot` | Boston Dynamics Spot | 12 | 50.34 kg |
 | `tron1` | LimX Dynamics TRON 1 | 6 | 18.23 kg |
-| `g1` | Unitree G1 | 29 | 37.65 kg |
+| `g1` | Unitree G1 | 29 | 33.35 kg |
 | `ur5e` | Universal Robots UR5e | 6 | 21.00 kg |
 
 The robots of other makers come from public MuJoCo models, with motors sized from the peak torque. [`NOTICE`](NOTICE) lists the sources.

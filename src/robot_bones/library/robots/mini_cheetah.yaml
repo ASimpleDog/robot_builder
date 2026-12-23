@@ -9,7 +9,7 @@ meta:
   order: 24
   source: "Improbable-AI/rapid-locomotion-rl mini_cheetah.urdf"
   license: "MIT"
-  compare: {mass_src: 12.393, ndof_src: 12, max_joint_err_mm: 0, max_axis_err_deg: 0}
+  compare: {mass_src: 12.393, ndof_src: 12, max_joint_err_mm: 0, max_axis_err_deg: 0, max_com_err_mm: 17.6}
   # A point on each joint axis and the axis direction at the source model's zero pose (base frame, mm), for checking
   source_joints:
     FR_hip_joint: [190, -49, 0, 1, 0, 0]
@@ -41,38 +41,43 @@ templates:
   leg:
       name: hip_joint
       motor: m18
-      center: [hip_x, hip_y, 0]
+      out: [hip_x, hip_y, 0]
       z: [1, 0, 0]
       range: [-91.67, 91.67]
       link:
         name: hip
         mass: 0.092
-        shape: {type: ball_rod}
+        com: [0.7, 23.1, 0]
+        shape: {type: ball_rod, ball: false}
         children:
           - name: thigh_joint
             motor: m18
-            center: [0, thigh_y, 0]
+            out: [0, thigh_y, 0]
             z: [0, 1, 0]
+            motor_shift: 3
             sign: -1
             range: [-148.97, 148.97]
             init: -46
             link:
               name: thigh
-              mass: 0.075
-              shape: {type: ball_rod}
+              mass: 0.017
+              com: [0, 7.5, -209]
+              shape: {type: ball_rod, ball: false}
               children:
                 - name: calf_joint
                   motor: m26
                   center: [0, 0, calf_z]
                   z: [0, 1, 0]
+                  motor_at: [0, 7.5, 0]
                   sign: -1
                   range: [-148.97, 148.97]
                   init: 92
                   link:
                     name: calf
-                    mass: 0.02
-                    shape: {type: ball_rod}
-                    foot: {pos: [calf_foot_x, calf_foot_y, calf_foot_z], r: calf_foot_r}
+                    mass: 0.054
+                    com: [0, -0.2, -193.3]
+                    shape: {type: ball_rod, ball: false}
+                    foot: {pos: [calf_foot_x, calf_foot_y, calf_foot_z], r: calf_foot_r, mass: 0.01}
 base:
   name: base
   mass: 5.83

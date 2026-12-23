@@ -9,7 +9,7 @@ meta:
   order: 21
   source: "unitreerobotics/unitree_mujoco b2"
   license: "BSD-3-Clause"
-  compare: {mass_src: 83.498, ndof_src: 12, max_joint_err_mm: 0, max_axis_err_deg: 0}
+  compare: {mass_src: 83.498, ndof_src: 12, max_joint_err_mm: 0, max_axis_err_deg: 0, max_com_err_mm: 0}
   # A point on each joint axis and the axis direction at the source model's zero pose (base frame, mm), for checking
   source_joints:
     FL_hip_joint: [328.5, 72, 0, 1, 0, 0]
@@ -41,39 +41,46 @@ templates:
   leg:
       name: hip_joint
       motor: m200
-      center: [hip_x, hip_y, 0]
+      out: [hip_x, hip_y, 0]
       z: [1, 0, 0]
+      motor_shift: -67.1
       range: [-49.85, 49.85]
       link:
         name: hip
         mass: 0.304
-        shape: {type: ball_rod}
+        com: [-18.2, 35.8, 2]
+        shape: {type: ball_rod, ball: false}
         children:
           - name: thigh_joint
             motor: m200
-            center: [0, thigh_y, 0]
+            out: [0, thigh_y, 0]
             z: [0, 1, 0]
+            motor_shift: 19.6 - thigh_y
             range: [-53.86, 268.72]
             init: 38.4
             link:
               name: thigh
-              mass: 4.609
-              shape: {type: ball_rod}
+              mass: 4.318
+              com: [-7.2, -35.8, -74.7]
+              shape: {type: ball_rod, ball: false}
               children:
                 - name: calf_joint
                   motor: m300
                   center: [0, calf_y, calf_z]
                   z: [0, 1, 0]
+                  motor_at: [0, -37.6, 0]
                   range: [-161.57, -24.64]
                   init: -74.5
                   link:
                     name: calf
-                    mass: 0.223
-                    shape: {type: ball_rod}
-                    foot: {pos: [0, calf_foot_y, calf_foot_z], r: calf_foot_r}
+                    mass: 0.577
+                    com: [11.4, 0, -125.2]
+                    shape: {type: ball_rod, ball: false}
+                    foot: {pos: [0, calf_foot_y, calf_foot_z], r: calf_foot_r, mass: 0.102}
 base:
   name: base_link
   mass: 32.831
+  com: [26.5, 5.7, 13.2]
   shape: {type: auto}
   children:
     - {use: leg, prefix: FL_}

@@ -89,6 +89,42 @@ def test_benchmark_axes_match_source(name):
     assert c["ndof"] == src["ndof_src"]
 
 
+@pytest.mark.parametrize("name", [n for n in list_robots() if (load_spec(n).get("meta") or {}).get("compare")])
+def test_benchmark_mass_matches_source(name):
+    c = load_spec(name)["meta"]["compare"]
+    b = build(resolve(load_spec(name)), scene=False)
+    assert abs(b.info["mass"] - c["mass_src"]) < 0.02, "total mass within 20 g of the source model"
+    assert c["max_com_err_mm"] < 30
+
+
+@pytest.mark.parametrize("name, knee", [("go2", "FL_calf_joint"), ("b2", "FL_calf_joint"), ("spot", "fl_kn")])
+def test_knee_motor_rides_on_the_upper_leg(name, knee):
+    """The source models carry the knee motor on the upper leg, near the hip; so does the imported robot."""
+    j = next(x for x in resolve(load_spec(name)).joints() if x.name == knee)
+    assert j.remote and j.carrier is j.parent
+    assert np.linalg.norm(j.p_center) < 0.55 * np.linalg.norm(j.p_link), "nearer to the hip than to the knee"
+
+
+@pytest.mark.parametrize("name, knee", [("go2", "FL_calf_joint"), ("b2", "FL_calf_joint")])
+def test_leg_rods_lie_in_one_plane(name, knee):
+    """The rods of the upper and the lower leg end in one plane across the hip pitch axis."""
+    r = resolve(load_spec(name))
+    b = build(r, scene=False, floating=False)
+    m, d = b.model, mujoco.MjData(b.model)
+    mujoco.mj_forward(m, d)
+    j = next(x for x in r.joints() if x.name == knee)
+    axis = d.xaxis[m.joint(j.parent.driven_by.name).id]
+    across = []
+    for part in (j.parent, j.child):
+        rot = d.xmat[m.body(part.name).id].reshape(3, 3)
+        pos = d.xpos[m.body(part.name).id] * 1000.0
+        rods = [p for p in part.prims if p["role"] == "limb" and "stub" not in p["tag"]]  # a stub runs along the axis
+        assert rods, f"{part.name} has a rod"
+        for p in rods:
+            across += [float(axis @ (rot @ p["p0"] + pos)), float(axis @ (rot @ p["p1"] + pos))]
+    assert max(across) - min(across) < 1.0, f"rod ends spread {max(across) - min(across):.1f} mm across the leg"
+
+
 def test_generic_motor_scales_with_torque():
     a, b = generic_motor("a", 10), generic_motor("b", 80)
     assert b.properties["mass"] > a.properties["mass"] and b.geometry["d_body"] > a.geometry["d_body"]

@@ -111,6 +111,9 @@ key points: largest distance from MuJoCo 0.00000 mm over 13 configuration rows
 
 建模不保存设计，需要保留的话请自己保存。
 
+零件表里只有装在关节上的电机。机器人文件里写了 `motor_at` 时，`bones to-fusion` 和插件会停下来，并列出是哪些关节。
+自带的机器人里，`asimpledog`、`motor_demo`、`anymal_b`、`anymal_c`、`ur5e` 可以在 Fusion 里建出来。
+
 ## 把数值从 Fusion 读回来
 
 1. 在 Fusion 里运行 **Export parameter table** 命令，或者运行 `robot_export` 文件夹里的脚本。它会问文件名，然后写出一个 JSON 文件。

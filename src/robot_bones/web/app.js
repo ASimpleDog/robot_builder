@@ -411,8 +411,9 @@ function compareCard(sc) {
   if (c.mass_src != null) add(tr('质量 kg'), c.mass_src.toFixed(2), sc.info.mass.toFixed(2));
   if (c.ndof_src != null) add(tr('自由度'), String(c.ndof_src), String(sc.info.ndof));
   if (c.max_joint_err_mm != null) add(tr('关节轴位置最大偏差 mm'), '0', c.max_joint_err_mm.toFixed(3));
+  if (c.max_com_err_mm != null) add(tr('连杆质心最大偏差 mm'), '0', c.max_com_err_mm.toFixed(1));
   return [h('h3', {}, tr('与原模型对比')), h('table', { class: 'kv' }, h('tr', {}, h('th', {}, ''), h('th', {}, tr('原模型')), h('th', {}, tr('参数化'))), ...rows),
-    c.source ? hint(tr`原模型：${c.source}。尺寸参数取自原模型零位时的关节位置，电机按峰值扭矩定尺寸。`) : null];
+    c.source ? hint(tr`原模型：${c.source}。尺寸参数取自原模型零位时的关节位置，电机按峰值扭矩定尺寸，位置按原模型各连杆的质量和质心来定。`) : null];
 }
 
 function motorSvg(m) {

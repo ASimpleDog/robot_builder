@@ -114,6 +114,9 @@ key points: largest distance from MuJoCo 0.00000 mm over 13 configuration rows
 
 The build does not save the design. Save it yourself.
 
+The part list holds motors that sit on their joint. For a robot with `motor_at`, `bones to-fusion` and the add-in stop and name the joints.
+Of the built-in robots, `asimpledog`, `motor_demo`, `anymal_b`, `anymal_c` and `ur5e` build in Fusion.
+
 ## Read values back from Fusion
 
 1. In Fusion, run the command **Export parameter table**, or run the script in the folder `robot_export`. It asks for a file name and writes a JSON file.

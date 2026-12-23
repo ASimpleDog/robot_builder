@@ -9,7 +9,7 @@ meta:
   order: 22
   source: "MuJoCo Menagerie anybotics_anymal_b"
   license: "BSD-3-Clause"
-  compare: {mass_src: 33.331, ndof_src: 12, max_joint_err_mm: 0, max_axis_err_deg: 0}
+  compare: {mass_src: 33.331, ndof_src: 12, max_joint_err_mm: 0, max_axis_err_deg: 0, max_com_err_mm: 0}
   # A point on each joint axis and the axis direction at the source model's zero pose (base frame, mm), for checking
   source_joints:
     LF_HAA: [277, 116, 0, 1, 0, 0]
@@ -42,36 +42,42 @@ templates:
   leg:
       name: HAA
       motor: m40
-      center: [HAA_x, HAA_y, 0]
+      out: [HAA_x, HAA_y, 0]
       z: [1, 0, 0]
       link:
         name: HIP
         mass: 0.663
-        shape: {type: ball_rod}
+        com: [73.2, 5.1, -0.3]
+        shape: {type: ball_rod, ball: false}
         children:
           - name: HFE
             motor: m40
-            center: [HFE_x, HFE_y, 0]
+            out: [HFE_x, HFE_y, 0]
             z: [0, 1, 0]
+            motor_shift: 13.5 - HFE_y
             init: 23
             link:
               name: THIGH
               mass: 0.873
-              shape: {type: ball_rod}
+              com: [-7.3, 25.2, -205.5]
+              shape: {type: ball_rod, ball: false}
               children:
                 - name: KFE
                   motor: m40
-                  center: [0, KFE_y, KFE_z]
+                  out: [0, KFE_y, KFE_z]
                   z: [0, 1, 0]
+                  motor_shift: 17.8
                   init: -46
                   link:
                     name: SHANK
-                    mass: 0.246
-                    shape: {type: ball_rod}
-                    foot: {pos: [SHANK_foot_x, SHANK_foot_y, SHANK_foot_z], r: SHANK_foot_r}
+                    mass: 0.325
+                    com: [79.3, -18.7, -154.1]
+                    shape: {type: ball_rod, ball: false}
+                    foot: {pos: [SHANK_foot_x, SHANK_foot_y, SHANK_foot_z], r: SHANK_foot_r, mass: 0.071}
 base:
   name: base
   mass: 16.461
+  com: [2.9, 0, 58.6]
   shape: {type: auto}
   children:
     - {use: leg, prefix: LF_}

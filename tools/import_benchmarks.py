@@ -7,7 +7,9 @@ The vendor files are not part of this repository. Clone these repositories into 
     https://github.com/limxdynamics/robot-description
     https://github.com/Improbable-AI/rapid-locomotion-rl
 
-Then run:  python tools/import_benchmarks.py <that folder> [name ...]
+Then run:  python tools/import_benchmarks.py <that folder> [-v] [name ...]
+
+With -v every link is listed with its mass, how far its centre of mass is from the source's, and where its motor sits.
 """
 
 import sys
@@ -130,7 +132,8 @@ ROBOTS = [
 
 def main():
     root = Path(sys.argv[1])
-    only = set(sys.argv[2:])
+    verbose = "-v" in sys.argv[2:]
+    only = set(sys.argv[2:]) - {"-v"}
     for r in ROBOTS:
         r = dict(r)
         if only and r["name"] not in only:
@@ -141,7 +144,7 @@ def main():
             continue
         name = r.pop("name")
         print(f"import {name}")
-        import_model(xml, name, **r)
+        import_model(xml, name, verbose=verbose, **r)
 
 
 if __name__ == "__main__":

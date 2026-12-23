@@ -9,7 +9,7 @@ meta:
   order: 23
   source: "MuJoCo Menagerie anybotics_anymal_c"
   license: "BSD-3-Clause"
-  compare: {mass_src: 44.965, ndof_src: 12, max_joint_err_mm: 0, max_axis_err_deg: 0}
+  compare: {mass_src: 44.965, ndof_src: 12, max_joint_err_mm: 0, max_axis_err_deg: 0, max_com_err_mm: 0}
   # A point on each joint axis and the axis direction at the source model's zero pose (base frame, mm), for checking
   source_joints:
     LF_HAA: [299.9, 104, 0, 1, 0, 0]
@@ -42,39 +42,45 @@ templates:
   leg:
       name: HAA
       motor: m80
-      center: [HAA_x, HAA_y, 0]
+      out: [HAA_x, HAA_y, 0]
       z: [1, 0, 0]
       range: [-41.25, 28.07]
       link:
         name: HIP
         mass: 1.572
-        shape: {type: ball_rod}
+        com: [58.9, 27, -0.8]
+        shape: {type: ball_rod, ball: false}
         children:
           - name: HFE
             motor: m80
-            center: [HFE_x, HFE_y, 0]
+            out: [HFE_x, HFE_y, 0]
             z: [0, 1, 0]
+            motor_shift: 36.2 - HFE_y
             range: [-540, 540]
             init: 23
             link:
               name: THIGH
               mass: 1.862
-              shape: {type: ball_rod}
+              com: [-0.1, 9.9, -238.7]
+              shape: {type: ball_rod, ball: false}
               children:
                 - name: KFE
                   motor: m80
-                  center: [0, KFE_y, KFE_z]
+                  out: [0, KFE_y, KFE_z]
                   z: [0, 1, 0]
+                  motor_shift: 6
                   range: [-540, 540]
                   init: -46
                   link:
                     name: SHANK
-                    mass: 0.332
-                    shape: {type: ball_rod}
-                    foot: {pos: [SHANK_foot_x, SHANK_foot_y, SHANK_foot_z], r: SHANK_foot_r}
+                    mass: 0.379
+                    com: [74.6, 4.1, -51.9]
+                    shape: {type: ball_rod, ball: false}
+                    foot: {pos: [SHANK_foot_x, SHANK_foot_y, SHANK_foot_z], r: SHANK_foot_r, mass: 0.088}
 base:
   name: base
   mass: 14.852
+  com: [3.2, 0, 64.9]
   shape: {type: auto}
   children:
     - {use: leg, prefix: LF_}

@@ -111,10 +111,12 @@ The builder compares each solid and each key point with the part list. A build t
 The export holds user parameters and key points. The robot file stays the source of the structure.
 This keeps the two sides equal: a design that someone edits by hand in Fusion has no description that MuJoCo can use.
 
-### Benchmark robots keep their axes and masses
+### Benchmark robots keep their axes, masses and centres of mass
 
-The importer takes joint axes, limits and link masses from a public model
-and replaces actuators and links with parametric ones. The result is a robot with parameters that starts at the dimensions of the real robot.
+The importer takes joint axes, limits, and the mass and centre of mass of each link from a public model
+and replaces actuators and links with parametric ones. It moves each motor along its axis, or onto the link above,
+until the link has the centre of mass of the source link. A knee motor at the top of the thigh is thus a fact of the robot file,
+and the leg has the inertia of the real leg. The result is a robot with parameters that starts at the dimensions of the real robot.
 
 ### The viewer has no build step
 
