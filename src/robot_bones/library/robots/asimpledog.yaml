@@ -1,0 +1,153 @@
+# ASimpleDog: 16 RS06 motors, each leg HFE -> HAA -> HR -> KFE.
+# Dimensions come from leg_v2 (the printable leg) and asimpledog_v0.1.urdf. Units are mm and degrees; x points forward,
+# y to the left, z up.
+name: asimpledog
+label: ASimpleDog
+description: "Four RS06 motors per leg: hip pitch (HFE), hip abduction (HAA), hip rotation (HR) and knee (KFE). The 8 presets are 8 hip layouts with HR locked at different angles."
+# Chinese texts for the viewer. The standard group names (Trunk, Hip, Leg, ...) have their Chinese in texts.py.
+zh:
+  description: 四条腿各四台 RS06（髋俯仰 HFE、髋外展 HAA、髋旋转 HR、膝 KFE）。8 个预设是 HR 锁在不同角度的 8 种髋部布置。
+  params:
+    hip_x: 髋关节到身体中心的前后距离
+    hfe_face_y: HFE 输出法兰面到身体中线的距离
+    body_end: 身体两端超出 HFE 电机外缘的距离
+    body_len: 身体长度（前后 HFE 电机外缘之间，加两端余量）
+    body_width: 身体宽度（HFE 安装面之间）
+    body_height: 身体高度
+    body_mass: 身体结构质量（不含电机）
+    hip_offset: HFE 输出面到髋点 H 的距离
+    haa_back: HAA 输出面在髋点 H 后方的距离
+    hr_drop: HR 输出面在髋点 H 下方的距离
+    thigh_len: 髋点 H 到膝轴的距离
+    knee_y: 膝电机输出面相对髋点的横向位置
+    shank_len: 膝轴到足端中心的距离
+    foot_y: 足端中心相对髋点的横向位置
+    foot_r: 球形足端半径
+    thigh_bulge: 大腿连杆的 Bulge
+    shank_bulge: 小腿连杆的 Bulge
+    thigh_bulge_angle: 大腿连杆弯曲的朝向，绕连杆转（0 在摆动平面内）
+    shank_bulge_angle: 小腿连杆弯曲的朝向，绕连杆转（0 在摆动平面内）
+    phone_pitch: 手机下倾角
+meta: {order: 10, design_axes: [thigh_len, shank_len]}     # design_axes: the two lengths the design map varies by default
+options:
+  mirror_axes: false     # positive joint direction = the motor's output direction, as in the existing URDF and MJCF
+params:
+  hip_x:       {value: 250, min: 120, max: 400, desc: Fore-aft distance from the trunk centre to the hip joints, group: Trunk}
+  hfe_face_y:  {value: 113, min: 80, max: 200, desc: Distance from the trunk centre line to the HFE output flange face, group: Trunk}
+  body_end:    {value: 1, min: 0, max: 150, desc: Trunk length beyond the outer edge of the HFE motors at each end, group: Trunk}
+  body_len:    {expr: "2 * (hip_x + rs06_d_body / 2 + body_end)", desc: Trunk length (outer edges of the front and rear HFE motors plus both end margins), group: Trunk}
+  body_width:  {expr: "2 * (hfe_face_y - rs06_h_flange)", desc: Trunk width (between the HFE mounting faces), group: Trunk}
+  body_height: {value: 100, min: 90, max: 200, desc: Trunk height, group: Trunk}
+  body_mass:   {value: 3.0, min: 0.5, max: 15, unit: kg, desc: Mass of the trunk structure (without motors), group: Trunk}
+  hip_offset:  {value: 81, min: 60, max: 160, desc: Distance from the HFE output face to hip point H, group: Hip}
+  haa_back:    {value: 64, min: 50, max: 140, desc: Distance of the HAA output face behind hip point H, group: Hip}
+  hr_drop:     {value: 26, min: 26, max: 100, desc: Distance of the HR output face below hip point H, group: Hip}
+  thigh_len:   {value: 196.5, min: 120, max: 400, desc: Distance from hip point H to the knee axis, group: Leg}
+  knee_y:      {value: -13.7, min: -60, max: 60, desc: Lateral position of the knee motor output face from the hip point, group: Leg}
+  shank_len:   {value: 268.5, min: 120, max: 500, desc: Distance from the knee axis to the foot centre, group: Leg}
+  foot_y:      {value: 6.3, min: -40, max: 40, desc: Lateral position of the foot centre from the hip point, group: Leg}
+  foot_r:      {value: 18, min: 8, max: 40, desc: Radius of the foot ball, group: Leg}
+  thigh_bulge: {value: 0, min: -0.6, max: 0.6, step: 0.01, unit: "", desc: Bulge of the thigh rod (0 is straight), group: Leg}
+  shank_bulge: {value: 0, min: -0.6, max: 0.6, step: 0.01, unit: "", desc: Bulge of the shank rod (0 is straight), group: Leg}
+  thigh_bulge_angle: {value: 0, min: -180, max: 180, step: 1, unit: deg, desc: Direction of the thigh bulge about the rod (0 is in the swing plane), group: Leg}
+  shank_bulge_angle: {value: 0, min: -180, max: 180, step: 1, unit: deg, desc: Direction of the shank bulge about the rod (0 is in the swing plane), group: Leg}
+  phone_pitch: {value: 15, min: -20, max: 60, unit: deg, desc: Downward tilt of the phone, group: Sensors}
+motors:
+  rs06: {file: rs06, adapter: {d: 50, h: 8}}   # leg_v2 bolts a 50 x 8 mm aluminium disc on every output flange
+templates:
+  leg:
+    name: hfe
+    semantic: hip_pitch
+    motor: rs06
+    out: [hip_x, hfe_face_y, 0]
+    z: [0, 1, 0]
+    x: [1, 0, 0]              # cable outlet to the front
+    link:
+      name: pitch_link
+      shape: {type: l_plate}
+      children:
+        - name: haa
+          semantic: hip_roll
+          motor: rs06
+          out: [-haa_back, hip_offset - rs06_h_adapter, 0]
+          z: [1, 0, 0]
+          x: [0, 0, 1]        # cable outlet to the top
+          range: [-40, 220]   # limits of the reference simulation model; the printable leg v2 has a measured clearance of -35..60
+          link:
+            name: roll_link
+            shape: {type: l_plate}
+            children:
+              - name: hr
+                semantic: hip_yaw
+                motor: rs06
+                out: [haa_back - rs06_h_adapter, 0, -hr_drop]
+                z: [0, 0, -1]
+                x: [1, 0, 0]  # cable outlet to the front
+                range: [-180, 180]
+                link:
+                  name: thigh
+                  semantic: thigh
+                  shape: {type: l_plate, bulge: thigh_bulge, bulge_angle: thigh_bulge_angle}
+                  children:
+                    - name: kfe
+                      semantic: knee
+                      motor: rs06
+                      out: [0, knee_y, -(thigh_len - hr_drop - rs06_h_adapter)]
+                      z: [0, 1, 0]
+                      x: [0, 0, 1]   # cable outlet to the top
+                      range: [-135, 135]
+                      link:
+                        name: shank
+                        semantic: shank
+                        shape: {type: auto, bulge: shank_bulge, bulge_angle: shank_bulge_angle}
+                        foot: {pos: [0, foot_y - knee_y - rs06_h_adapter, -shank_len], r: foot_r}
+base:
+  name: trunk
+  semantic: trunk
+  mass: body_mass
+  shape: {type: box, size: [body_len, body_width, body_height]}
+  # Sensor: an iPhone 17 Pro lying across the front of the trunk, rear camera forward, tilted down by phone_pitch
+  mounts:
+    - {type: iphone_17_pro, name: phone, pos: [body_len/2 - 30, 0, body_height/2 + 48], pitch: phone_pitch, orientation: landscape}
+  # The default standing pose is that of the circular 0 deg layout, with HR free.
+  # With mirror_axes off, the HAA of FR and RL turns the other way from FL, so those instances carry their own limits
+  children:
+    - {use: leg, prefix: FL_, reflect: [1, 1, 1], joints: {hfe: {init: 53.53}, haa: {init: -0.39}, kfe: {init: -84.35}}}
+    - {use: leg, prefix: FR_, reflect: [1, -1, 1], joints: {hfe: {init: -53.53}, haa: {init: 0.39, range: [-220, 40]}, kfe: {init: 84.35}}}
+    - {use: leg, prefix: RL_, reflect: [-1, 1, 1], joints: {hfe: {init: 53.53}, haa: {init: 0.39, range: [-220, 40]}, kfe: {init: -84.35}}}
+    - {use: leg, prefix: RR_, reflect: [-1, -1, 1], joints: {hfe: {init: -53.53}, haa: {init: -0.39}, kfe: {init: 84.35}}}
+# Eight layouts with HR locked at a given angle (12 degrees of freedom). init is the standing pose of each layout
+# (trunk 350 mm above the ground).
+presets:
+  circular_000:
+    label: circular 0°
+    joints: {FL_hr: {locked: 0}, FR_hr: {locked: 0}, RL_hr: {locked: 0}, RR_hr: {locked: 0},
+             FL_hfe: {init: 53.53}, FL_haa: {init: -0.39}, FL_kfe: {init: -84.35}, FR_hfe: {init: -53.53}, FR_haa: {init: 0.39}, FR_kfe: {init: 84.35}, RR_hfe: {init: -53.53}, RR_haa: {init: -0.39}, RR_kfe: {init: 84.35}, RL_hfe: {init: 53.53}, RL_haa: {init: 0.39}, RL_kfe: {init: -84.35}}
+  circular_030:
+    label: circular 30°
+    joints: {FL_hr: {locked: 30}, FR_hr: {locked: -30}, RL_hr: {locked: 30}, RR_hr: {locked: -30},
+             FL_hfe: {init: 44.59}, FL_haa: {init: 29.22}, FL_kfe: {init: -84.56}, FR_hfe: {init: -44.59}, FR_haa: {init: -29.22}, FR_kfe: {init: 84.56}, RR_hfe: {init: -44.59}, RR_haa: {init: 29.22}, RR_kfe: {init: 84.56}, RL_hfe: {init: 44.59}, RL_haa: {init: -29.22}, RL_kfe: {init: -84.56}}
+  circular_060:
+    label: circular 60°
+    joints: {FL_hr: {locked: 60}, FR_hr: {locked: -60}, RL_hr: {locked: 60}, RR_hr: {locked: -60},
+             FL_hfe: {init: 24.24}, FL_haa: {init: 44.43}, FL_kfe: {init: -84.8}, FR_hfe: {init: -24.24}, FR_haa: {init: -44.43}, FR_kfe: {init: 84.8}, RR_hfe: {init: -24.24}, RR_haa: {init: 44.43}, RR_kfe: {init: 84.8}, RL_hfe: {init: 24.24}, RL_haa: {init: -44.43}, RL_kfe: {init: -84.8}}
+  circular_090:
+    label: circular 90°
+    joints: {FL_hr: {locked: 90}, FR_hr: {locked: -90}, RL_hr: {locked: 90}, RR_hr: {locked: -90},
+             FL_hfe: {init: 0.36}, FL_haa: {init: 48.69}, FL_kfe: {init: -84.87}, FR_hfe: {init: -0.36}, FR_haa: {init: -48.69}, FR_kfe: {init: 84.87}, RR_hfe: {init: -0.36}, RR_haa: {init: 48.69}, RR_kfe: {init: 84.87}, RL_hfe: {init: 0.36}, RL_haa: {init: -48.69}, RL_kfe: {init: -84.87}}
+  knees_axial_inward:
+    label: knees axial inward
+    joints: {FL_hr: {locked: 0}, FR_hr: {locked: 0}, RL_hr: {locked: 180}, RR_hr: {locked: 180},
+             FL_hfe: {init: 48.69}, FL_haa: {init: -0.39}, FL_kfe: {init: -84.87}, FR_hfe: {init: -48.69}, FR_haa: {init: 0.39}, FR_kfe: {init: 84.87}, RR_hfe: {init: 48.69}, RR_haa: {init: 0.39}, RR_kfe: {init: 84.87}, RL_hfe: {init: -48.69}, RL_haa: {init: -0.39}, RL_kfe: {init: -84.87}}
+  knees_axial_outward:
+    label: knees axial outward
+    joints: {FL_hr: {locked: 180}, FR_hr: {locked: 180}, RL_hr: {locked: 0}, RR_hr: {locked: 0},
+             FL_hfe: {init: -48.69}, FL_haa: {init: 0.39}, FL_kfe: {init: -84.87}, FR_hfe: {init: 48.69}, FR_haa: {init: -0.39}, FR_kfe: {init: 84.87}, RR_hfe: {init: -48.69}, RR_haa: {init: -0.39}, RR_kfe: {init: 84.87}, RL_hfe: {init: 48.69}, RL_haa: {init: 0.39}, RL_kfe: {init: -84.87}}
+  knees_radial_inward:
+    label: knees radial inward
+    joints: {FL_hr: {locked: -38}, FR_hr: {locked: 38}, RL_hr: {locked: -142}, RR_hr: {locked: 142},
+             FL_hfe: {init: 36.13}, FL_haa: {init: -35.11}, FL_kfe: {init: -84.87}, FR_hfe: {init: -36.13}, FR_haa: {init: 35.11}, FR_kfe: {init: 84.87}, RR_hfe: {init: 36.67}, RR_haa: {init: -34.69}, RR_kfe: {init: 84.87}, RL_hfe: {init: -36.67}, RL_haa: {init: 34.69}, RL_kfe: {init: -84.87}}
+  knees_radial_outward:
+    label: knees radial outward
+    joints: {FL_hr: {locked: 142}, FR_hr: {locked: -142}, RL_hr: {locked: 38}, RR_hr: {locked: -38},
+             FL_hfe: {init: -36.11}, FL_haa: {init: 35.11}, FL_kfe: {init: -84.87}, FR_hfe: {init: 36.11}, FR_haa: {init: -35.11}, FR_kfe: {init: 84.87}, RR_hfe: {init: -36.69}, RR_haa: {init: 34.69}, RR_kfe: {init: 84.87}, RL_hfe: {init: 36.69}, RL_haa: {init: -34.69}, RL_kfe: {init: -84.87}}

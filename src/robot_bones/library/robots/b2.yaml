@@ -1,0 +1,82 @@
+# Written by "bones import" from unitreerobotics/unitree_mujoco b2. You can edit the parameters; importing again overwrites this file.
+name: b2
+label: Unitree B2
+description: "Unitree B2, the large industrial quadruped."
+zh:
+  description: Unitree 大狗（工业级）。
+meta:
+  kind: benchmark
+  order: 21
+  source: "unitreerobotics/unitree_mujoco b2"
+  license: "BSD-3-Clause"
+  compare: {mass_src: 83.498, ndof_src: 12, max_joint_err_mm: 0, max_axis_err_deg: 0}
+  # A point on each joint axis and the axis direction at the source model's zero pose (base frame, mm), for checking
+  source_joints:
+    FL_hip_joint: [328.5, 72, 0, 1, 0, 0]
+    FL_thigh_joint: [328.5, 191.73, 0, 0, 1, 0]
+    FL_calf_joint: [328.5, 191.64, -350, 0, 1, 0]
+    FR_hip_joint: [328.5, -72, 0, 1, 0, 0]
+    FR_thigh_joint: [328.5, -191.73, 0, 0, 1, 0]
+    FR_calf_joint: [328.5, -191.64, -350, 0, 1, 0]
+    RL_hip_joint: [-328.5, 72, 0, 1, 0, 0]
+    RL_thigh_joint: [-328.5, 191.73, 0, 0, 1, 0]
+    RL_calf_joint: [-328.5, 191.64, -350, 0, 1, 0]
+    RR_hip_joint: [-328.5, -72, 0, 1, 0, 0]
+    RR_thigh_joint: [-328.5, -191.73, 0, 0, 1, 0]
+    RR_calf_joint: [-328.5, -191.64, -350, 0, 1, 0]
+options: {floating: true, mirror_axes: false, rod_diameter: 21.1, ball_scale: 0.9}
+params:
+  hip_x:       {value: 328.5, min: 164.2, max: 525.6, desc: x offset of the hip_joint axis from the base origin, group: Leg}
+  hip_y:       {value: 72, min: 36, max: 115.2, desc: y offset of the hip_joint axis from the base origin, group: Leg}
+  thigh_y:     {value: 119.73, min: 59.9, max: 191.6, desc: y offset of the thigh_joint axis from the hip_joint axis, group: Leg}
+  calf_y:      {value: -0.09, min: -0.1, max: 0, desc: y offset of the calf_joint axis from the thigh_joint axis, group: Leg}
+  calf_z:      {value: -350, min: -560, max: -175, desc: z offset of the calf_joint axis from the thigh_joint axis, group: Leg}
+  calf_foot_y: {value: 0.09, min: 0, max: 0.1, desc: y offset of the foot centre from the calf_joint axis, group: Leg}
+  calf_foot_z: {value: -350, min: -560, max: -175, desc: z offset of the foot centre from the calf_joint axis, group: Leg}
+  calf_foot_r: {value: 32, min: 16, max: 64, desc: Radius of the foot ball, group: Leg}
+motors:
+  m200: {generic: {tau_peak: 200}}   # 8 joints
+  m300: {generic: {tau_peak: 300}}   # 4 joints
+templates:
+  leg:
+      name: hip_joint
+      motor: m200
+      center: [hip_x, hip_y, 0]
+      z: [1, 0, 0]
+      range: [-49.85, 49.85]
+      link:
+        name: hip
+        mass: 0.304
+        shape: {type: ball_rod}
+        children:
+          - name: thigh_joint
+            motor: m200
+            center: [0, thigh_y, 0]
+            z: [0, 1, 0]
+            range: [-53.86, 268.72]
+            init: 38.4
+            link:
+              name: thigh
+              mass: 4.609
+              shape: {type: ball_rod}
+              children:
+                - name: calf_joint
+                  motor: m300
+                  center: [0, calf_y, calf_z]
+                  z: [0, 1, 0]
+                  range: [-161.57, -24.64]
+                  init: -74.5
+                  link:
+                    name: calf
+                    mass: 0.223
+                    shape: {type: ball_rod}
+                    foot: {pos: [0, calf_foot_y, calf_foot_z], r: calf_foot_r}
+base:
+  name: base_link
+  mass: 32.831
+  shape: {type: auto}
+  children:
+    - {use: leg, prefix: FL_}
+    - {use: leg, prefix: RL_, reflect: [-1, 1, 1], joints: {hip_joint: {sign: -1}}}
+    - {use: leg, prefix: FR_, reflect: [1, -1, 1], joints: {thigh_joint: {sign: -1}, calf_joint: {sign: -1}}}
+    - {use: leg, prefix: RR_, reflect: [-1, -1, 1], joints: {hip_joint: {sign: -1}, thigh_joint: {sign: -1}, calf_joint: {sign: -1}}}

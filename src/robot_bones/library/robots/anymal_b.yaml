@@ -1,0 +1,80 @@
+# Written by "bones import" from MuJoCo Menagerie anybotics_anymal_b. You can edit the parameters; importing again overwrites this file.
+name: anymal_b
+label: ANYmal B
+description: "ANYbotics ANYmal B with 12 ANYdrive series elastic actuators."
+zh:
+  description: ANYbotics ANYmal B，12 台 ANYdrive 串联弹性驱动器。
+meta:
+  kind: benchmark
+  order: 22
+  source: "MuJoCo Menagerie anybotics_anymal_b"
+  license: "BSD-3-Clause"
+  compare: {mass_src: 33.331, ndof_src: 12, max_joint_err_mm: 0, max_axis_err_deg: 0}
+  # A point on each joint axis and the axis direction at the source model's zero pose (base frame, mm), for checking
+  source_joints:
+    LF_HAA: [277, 116, 0, 1, 0, 0]
+    LF_HFE: [340.5, 157, 0, 0, 1, 0]
+    LF_KFE: [340.5, 266, -250, 0, 1, 0]
+    RF_HAA: [277, -116, 0, 1, 0, 0]
+    RF_HFE: [340.5, -157, 0, 0, 1, 0]
+    RF_KFE: [340.5, -266, -250, 0, 1, 0]
+    LH_HAA: [-277, 116, 0, 1, 0, 0]
+    LH_HFE: [-340.5, 157, 0, 0, 1, 0]
+    LH_KFE: [-340.5, 266, -250, 0, 1, 0]
+    RH_HAA: [-277, -116, 0, 1, 0, 0]
+    RH_HFE: [-340.5, -157, 0, 0, 1, 0]
+    RH_KFE: [-340.5, -266, -250, 0, 1, 0]
+options: {floating: true, mirror_axes: false, rod_diameter: 15.7, ball_scale: 0.9}
+params:
+  HAA_x:        {value: 277, min: 138.5, max: 443.2, desc: x offset of the HAA axis from the base origin, group: Leg}
+  HAA_y:        {value: 116, min: 58, max: 185.6, desc: y offset of the HAA axis from the base origin, group: Leg}
+  HFE_x:        {value: 63.5, min: 31.8, max: 101.6, desc: x offset of the HFE axis from the HAA axis, group: Leg}
+  HFE_y:        {value: 41, min: 20.5, max: 65.6, desc: y offset of the HFE axis from the HAA axis, group: Leg}
+  KFE_y:        {value: 109, min: 54.5, max: 174.4, desc: y offset of the KFE axis from the HFE axis, group: Leg}
+  KFE_z:        {value: -250, min: -400, max: -125, desc: z offset of the KFE axis from the HFE axis, group: Leg}
+  SHANK_foot_x: {value: 100, min: 50, max: 160, desc: x offset of the foot centre from the KFE axis, group: Leg}
+  SHANK_foot_y: {value: -20, min: -32, max: -10, desc: y offset of the foot centre from the KFE axis, group: Leg}
+  SHANK_foot_z: {value: -298, min: -476.8, max: -149, desc: z offset of the foot centre from the KFE axis, group: Leg}
+  SHANK_foot_r: {value: 31, min: 15.5, max: 62, desc: Radius of the foot ball, group: Leg}
+motors:
+  m40: {generic: {tau_peak: 40}}   # 12 joints
+templates:
+  leg:
+      name: HAA
+      motor: m40
+      center: [HAA_x, HAA_y, 0]
+      z: [1, 0, 0]
+      link:
+        name: HIP
+        mass: 0.663
+        shape: {type: ball_rod}
+        children:
+          - name: HFE
+            motor: m40
+            center: [HFE_x, HFE_y, 0]
+            z: [0, 1, 0]
+            init: 23
+            link:
+              name: THIGH
+              mass: 0.873
+              shape: {type: ball_rod}
+              children:
+                - name: KFE
+                  motor: m40
+                  center: [0, KFE_y, KFE_z]
+                  z: [0, 1, 0]
+                  init: -46
+                  link:
+                    name: SHANK
+                    mass: 0.246
+                    shape: {type: ball_rod}
+                    foot: {pos: [SHANK_foot_x, SHANK_foot_y, SHANK_foot_z], r: SHANK_foot_r}
+base:
+  name: base
+  mass: 16.461
+  shape: {type: auto}
+  children:
+    - {use: leg, prefix: LF_}
+    - {use: leg, prefix: LH_, reflect: [-1, 1, 1], joints: {HAA: {sign: -1}, HFE: {init: -23}, KFE: {init: 46}}}
+    - {use: leg, prefix: RF_, reflect: [1, -1, 1], joints: {HFE: {sign: -1}, KFE: {sign: -1}}}
+    - {use: leg, prefix: RH_, reflect: [-1, -1, 1], joints: {HAA: {sign: -1}, HFE: {sign: -1, init: -23}, KFE: {sign: -1, init: 46}}}

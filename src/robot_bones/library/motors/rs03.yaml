@@ -1,0 +1,31 @@
+# RobStride RS03 as three coaxial cylinders (mm) plus properties.
+name: rs03
+label: RobStride RS03
+vendor: RobStride
+geometry:
+  d_body: 106
+  h_body: 37.7
+  d_back: 84.3
+  h_back: 18.3
+  d_flange: 44.6
+  h_flange: 1.5
+properties:
+  mass: 0.88            # kg
+  tau_peak: 60         # N·m
+  tau_rated: 20        # N·m
+  gear_ratio: 9
+  speed_noload: 200    # rpm at 48 V
+  rotor_inertia: 0.000215 # kg m^2
+  damping: 0.0833          # N m s/rad
+  frictionloss: 0.25     # N m
+  rotor_mass_frac: 0.1
+catalog:
+  voltage: 48            # V, rated
+  voltage_min: 24
+  voltage_max: 60
+  kt: 2.36               # N·m/Arms
+  current_rated: 13    # A, phase peak
+  current_peak: 43     # A, phase peak
+  poles: 42
+  encoders: 2
+  protection: IP52

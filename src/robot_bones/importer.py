@@ -1,0 +1,753 @@
+"""Make a parametric spec from an existing robot model (MJCF or URDF that MuJoCo can load).
+
+What is kept from the source model: where every hinge axis is at the zero pose, the axis
+direction, joint limits, home pose, link masses and the appearance meshes. What is replaced:
+every actuator becomes a three-cylinder motor sized from its peak torque, and links become
+balls and rods. Left/right and front/rear limbs that mirror each other share one template,
+so one set of parameters drives all of them.
+"""
+
+from __future__ import annotations
+
+import json
+import math
+import re
+from pathlib import Path
+
+import mujoco
+import numpy as np
+
+from .motors import generic_motor
+from .spec import library_dirs
+from .texts import FOOT_RADIUS, foot_offset_desc, offset_desc
+
+HINGE = int(mujoco.mjtJoint.mjJNT_HINGE)
+FREE = int(mujoco.mjtJoint.mjJNT_FREE)
+REFLECTIONS = [np.array(s, float) for s in ([1, -1, 1], [-1, 1, 1], [-1, -1, 1])]
+
+
+class Node:
+    def __init__(self, jid, name):
+        self.jid, self.name = jid, name
+        self.children: list[Node] = []
+        self.parent: Node | None = None
+        self.anchor = np.zeros(3)  # mm, root frame
+        self.axis = np.array([0.0, 0, 1])
+        self.link = ""  # final link name
+        self.bodies: list[int] = []  # source bodies welded into this link
+        self.range = None
+        self.init = 0.0
+        self.tau = 20.0
+        self.motor = ""
+        self.foot = None  # (pos mm relative to the anchor, radius mm)
+        self.mass = 0.0
+
+    @property
+    def delta(self):
+        return self.anchor - (self.parent.anchor if self.parent is not None else 0.0)
+
+    def walk(self):
+        yield self
+        for c in self.children:
+            yield from c.walk()
+
+
+def _ident(s):
+    s = re.sub(r"[^0-9A-Za-z_]", "_", s)
+    return s if not s[:1].isdigit() else "_" + s
+
+
+def _n(x, nd=3):
+    x = round(float(x), nd)
+    if x == 0:
+        x = 0.0
+    s = f"{x:.{nd}f}".rstrip("0").rstrip(".")
+    return s if s not in ("", "-0") else "0"
+
+
+def _vec(v, nd=4):
+    return "[" + ", ".join(_n(x, nd) for x in v) + "]"
+
+
+def _rz(deg):
+    c, s = math.cos(math.radians(deg)), math.sin(math.radians(deg))
+    return np.array([[c, -s, 0], [s, c, 0], [0, 0, 1.0]])
+
+
+def _match(a: Node, b: Node, S, tol=0.4):
+    if len(a.children) != len(b.children) or a.motor != b.motor:
+        return False
+    if np.linalg.norm(S * a.delta - b.delta) > tol:
+        return False
+    if abs(abs(float(np.dot(S * a.axis, b.axis))) - 1.0) > 2e-3:
+        return False
+    return all(_match(ca, cb, S, tol) for ca, cb in zip(a.children, b.children, strict=False))
+
+
+def _common_prefix(names):
+    p = names[0]
+    for n in names[1:]:
+        while not n.startswith(p):
+            p = p[:-1]
+    if "_" in p:
+        return p[: p.rfind("_") + 1]
+    return ""
+
+
+def _mesh_arrays(m, mid):
+    va, vn = int(m.mesh_vertadr[mid]), int(m.mesh_vertnum[mid])
+    fa, fn = int(m.mesh_faceadr[mid]), int(m.mesh_facenum[mid])
+    return np.array(m.mesh_vert[va : va + vn], float), np.array(m.mesh_face[fa : fa + fn], np.int64)
+
+
+def decimate(v, f, target):
+    """Vertex clustering: merge vertices that fall in one grid cell, choosing the cell size
+    that brings the triangle count just under ``target``."""
+
+    def cluster(cell):
+        key = np.floor((v - v.min(0)) / cell).astype(np.int64)
+        _, inv = np.unique(key, axis=0, return_inverse=True)
+        inv = inv.ravel()
+        n = int(inv.max()) + 1
+        acc = np.zeros((n, 3))
+        np.add.at(acc, inv, v)
+        cnt = np.bincount(inv, minlength=n)[:, None]
+        f2 = inv[f]
+        ok = (f2[:, 0] != f2[:, 1]) & (f2[:, 1] != f2[:, 2]) & (f2[:, 0] != f2[:, 2])
+        f2 = f2[ok]
+        if len(f2):
+            _, idx = np.unique(np.sort(f2, axis=1), axis=0, return_index=True)
+            f2 = f2[np.sort(idx)]
+        return acc / cnt, f2
+
+    diag = float(np.linalg.norm(v.max(0) - v.min(0))) or 1.0
+    v1, f1 = cluster(diag * 1e-5)  # weld duplicates
+    if len(f1) <= target:
+        return _compact(v1, f1)
+    lo, hi = diag * 1e-5, diag * 0.25
+    for _ in range(14):
+        mid = math.sqrt(lo * hi)
+        _, f2 = cluster(mid)
+        if len(f2) > target:
+            lo = mid
+        else:
+            hi = mid
+    return _compact(*cluster(hi))
+
+
+def _compact(v, f):
+    used = np.unique(f)
+    remap = -np.ones(len(v), np.int64)
+    remap[used] = np.arange(len(used))
+    return v[used], remap[f]
+
+
+def _primitive_mesh(m, g):
+    """Triangles for a primitive appearance geom (box, cylinder, capsule, sphere, ellipsoid)."""
+    t, s = int(m.geom_type[g]), m.geom_size[g]
+    G = mujoco.mjtGeom
+    if t == G.mjGEOM_BOX:
+        c = np.array([[x, y, z] for x in (-1, 1) for y in (-1, 1) for z in (-1, 1)], float) * s
+        f = [
+            [0, 1, 3],
+            [0, 3, 2],
+            [4, 6, 7],
+            [4, 7, 5],
+            [0, 4, 5],
+            [0, 5, 1],
+            [2, 3, 7],
+            [2, 7, 6],
+            [0, 2, 6],
+            [0, 6, 4],
+            [1, 5, 7],
+            [1, 7, 3],
+        ]
+        return c, np.array(f)
+    n, rings = 24, 8
+    if t in (G.mjGEOM_SPHERE, G.mjGEOM_ELLIPSOID, G.mjGEOM_CAPSULE):
+        th = np.linspace(0, math.pi, 2 * rings + 1)
+        ph = np.linspace(0, 2 * math.pi, n, endpoint=False)
+        vs = np.array([[math.sin(a) * math.cos(b), math.sin(a) * math.sin(b), math.cos(a)] for a in th for b in ph])
+        if t == G.mjGEOM_CAPSULE:
+            vs = vs * s[0]
+            vs[: (rings + 1) * n, 2] += s[1]
+            vs[(rings + 1) * n :, 2] -= s[1]
+            vs[rings * n : (rings + 1) * n, 2] = s[1]
+        elif t == G.mjGEOM_SPHERE:
+            vs = vs * s[0]
+        else:
+            vs = vs * s
+        f = []
+        for i in range(2 * rings):
+            for j in range(n):
+                a, b = i * n + j, i * n + (j + 1) % n
+                f += [[a, a + n, b + n], [a, b + n, b]]
+        return vs, np.array(f)
+    if t == G.mjGEOM_CYLINDER:
+        ph = np.linspace(0, 2 * math.pi, n, endpoint=False)
+        ring = np.column_stack([np.cos(ph), np.sin(ph)]) * s[0]
+        vs = np.vstack(
+            [
+                np.column_stack([ring, np.full(n, s[1])]),
+                np.column_stack([ring, np.full(n, -s[1])]),
+                [[0, 0, s[1]], [0, 0, -s[1]]],
+            ]
+        )
+        f = []
+        for j in range(n):
+            k = (j + 1) % n
+            f += [[j, j + n, k + n], [j, k + n, k], [2 * n, j, k], [2 * n + 1, k + n, j + n]]
+        return vs, np.array(f)
+    return None
+
+
+def load_source(xml):
+    """Load MJCF as is; for URDF keep the fixed base as a body, keep visuals and repair inertias."""
+    xml = str(xml)
+    if not xml.lower().endswith(".urdf"):
+        return mujoco.MjModel.from_xml_path(xml)
+    s = mujoco.MjSpec.from_file(xml)
+    s.compiler.balanceinertia = True
+    s.compiler.fusestatic = False
+    s.compiler.discardvisual = False
+    return s.compile()
+
+
+def import_model(
+    xml,
+    name,
+    *,
+    label=None,
+    description="",
+    zh=None,
+    source="",
+    license="",
+    yaw=0.0,
+    tau=None,
+    floating=None,
+    order=50,
+    skin=True,
+    max_faces=80000,
+    out_dir: Path | None = None,
+    ignore=None,
+    init=None,
+) -> Path:
+    """Write ``robots/<name>.yaml`` (and ``skins/<name>.rgsk``) from the model at ``xml``.
+
+    ``tau`` maps a regular expression on the joint name to a peak torque (N*m) and overrides what
+    the source file says. ``init`` does the same for the home pose (degrees); without it the first
+    keyframe of the source is used. ``yaw`` turns the root frame about z so the robot faces +x.
+    ``ignore`` is a regular expression of joint names to weld (grippers, for example).
+    ``label`` and ``description`` are English; ``zh`` gives their Chinese texts as a dict with the same two keys.
+    """
+    m = load_source(xml)
+    d = mujoco.MjData(m)
+    mujoco.mj_forward(m, d)
+
+    # root = the body under the world whose subtree has the most hinges
+    def subtree(b):
+        out, stack = [], [b]
+        kids = {}
+        for i in range(1, m.nbody):
+            kids.setdefault(int(m.body_parentid[i]), []).append(i)
+        while stack:
+            x = stack.pop()
+            out.append(x)
+            stack += reversed(kids.get(x, []))
+        return out
+
+    tops = [b for b in range(1, m.nbody) if m.body_parentid[b] == 0]
+
+    def hinge_ok(j):
+        return m.jnt_type[j] == HINGE and not (ignore and re.search(ignore, m.joint(j).name))
+
+    def nh(b):
+        return sum(
+            1 for x in subtree(b) for j in range(m.body_jntadr[x], m.body_jntadr[x] + m.body_jntnum[x]) if hinge_ok(j)
+        )
+
+    root = max(tops, key=nh)
+    bodies = subtree(root)
+    is_free = any(m.jnt_type[j] == FREE for j in range(m.body_jntadr[root], m.body_jntadr[root] + m.body_jntnum[root]))
+    floating = is_free if floating is None else floating
+    R0 = d.xmat[root].reshape(3, 3) @ _rz(yaw)
+    p0 = d.xpos[root].copy()
+
+    def loc(p):
+        return R0.T @ (np.asarray(p) - p0) * 1000.0
+
+    def rot(v):
+        return R0.T @ np.asarray(v)
+
+    act = {}
+    for a in range(m.nu):
+        if m.actuator_trntype[a] != mujoco.mjtTrn.mjTRN_JOINT:
+            continue
+        j = int(m.actuator_trnid[a, 0])
+        t = None
+        if m.actuator_forcelimited[a] and max(abs(m.actuator_forcerange[a])) < 600:
+            t = float(max(abs(m.actuator_forcerange[a])))
+        elif m.actuator_ctrllimited[a] and m.actuator_biastype[a] == 0 and abs(m.actuator_gainprm[a, 0] - 1) < 1e-9:
+            t = float(max(abs(m.actuator_ctrlrange[a])))
+        if t:
+            act[j] = t
+    key = m.key_qpos[0] if m.nkey else None
+
+    base = Node(-1, "")
+    base.link = _ident(m.body(root).name) or "base"
+    base.bodies = [root]
+    node_of = {root: base}
+    notes = []
+    for b in bodies[1:]:
+        par = node_of[int(m.body_parentid[b])]
+        js = [j for j in range(m.body_jntadr[b], m.body_jntadr[b] + m.body_jntnum[b])]
+        hs = [j for j in js if hinge_ok(j)]
+        skipped = [m.joint(j).name for j in js if j not in hs]
+        if skipped:
+            notes.append(f"joint {', '.join(skipped)} welded")
+        if not hs:
+            node_of[b] = par
+            par.bodies.append(b)
+            continue
+        cur = par
+        for k, j in enumerate(hs):
+            nd = Node(j, m.joint(j).name)
+            nd.parent = cur if cur is not base else None
+            cur.children.append(nd)
+            nd.anchor = loc(d.xanchor[j])
+            ax = rot(d.xaxis[j])
+            nd.axis = ax / np.linalg.norm(ax)
+            if m.jnt_limited[j]:
+                nd.range = tuple(float(np.degrees(x)) for x in m.jnt_range[j])
+            if key is not None:
+                nd.init = float(np.degrees(key[m.jnt_qposadr[j]] - m.qpos0[m.jnt_qposadr[j]]))
+            for pat, val in (init or {}).items():
+                if re.search(pat, nd.name):
+                    nd.init = float(val)
+            t = act.get(j)
+            for pat, val in (tau or {}).items():
+                if re.search(pat, nd.name):
+                    t = float(val)
+            if t is None and m.jnt_actfrclimited[j]:
+                t = float(max(abs(m.jnt_actfrcrange[j])))
+            nd.tau = t if t else 20.0
+            nd.link = _ident(m.body(b).name) if k == len(hs) - 1 else _ident(nd.name) + "_link"
+            if k == len(hs) - 1:
+                nd.bodies = [b]
+            cur = nd
+        node_of[b] = cur
+    nodes = [n for c in base.children for n in c.walk()]
+    if not nodes:
+        raise ValueError(f"{xml}: no hinge joints found")
+    # avoid a link and a joint with one name
+    jn = {n.name for n in nodes}
+    for n in nodes + [base]:
+        if n.link in jn:
+            n.link += "_link"
+
+    # motors: one alias per distinct peak torque
+    taus = sorted({round(n.tau, 2) for n in nodes})
+    alias = {}
+    for t in taus:
+        a = f"m{int(round(t))}"
+        while a in alias.values():
+            a += "b"
+        alias[t] = a
+    motors = {a: generic_motor(a, t) for t, a in alias.items()}
+    for n in nodes:
+        n.motor = alias[round(n.tau, 2)]
+
+    # feet: lowest colliding geom of each leaf link, if it is near the robot's lowest point
+    def geom_low(g):
+        t = int(m.geom_type[g])
+        r = (
+            float(m.geom_size[g, 0])
+            if t in (mujoco.mjtGeom.mjGEOM_SPHERE, mujoco.mjtGeom.mjGEOM_CAPSULE)
+            else float(m.geom_rbound[g])
+        )
+        return float(d.geom_xpos[g, 2]) - r
+
+    coll = [
+        g
+        for g in range(m.ngeom)
+        if m.geom_bodyid[g] in bodies
+        and (m.geom_contype[g] or m.geom_conaffinity[g])
+        and m.geom_type[g] != mujoco.mjtGeom.mjGEOM_PLANE
+    ]
+    if floating and coll:
+        zmin = min(geom_low(g) for g in coll)
+        for n in nodes:
+            if n.children:
+                continue
+            gs = [g for g in coll if int(m.geom_bodyid[g]) in n.bodies]
+            if not gs:
+                continue
+            g = min(gs, key=geom_low)
+            if geom_low(g) > zmin + 0.06:
+                continue
+            t = int(m.geom_type[g])
+            if t == mujoco.mjtGeom.mjGEOM_SPHERE:
+                c, r = d.geom_xpos[g].copy(), float(m.geom_size[g, 0])
+            else:
+                r = float(min(x for x in m.geom_size[g] if x > 0)) if t != mujoco.mjtGeom.mjGEOM_MESH else 0.02
+                r = min(max(r, 0.01), 0.04)
+                c = d.geom_xpos[g].copy()
+                c[2] = geom_low(g) + r
+            n.foot = (loc(c) - n.anchor, r * 1000.0)
+
+    # structural mass of each link = source mass minus the motors we add to it
+    def added(n: Node):
+        a = 0.0
+        if n is not base:
+            mo = motors[n.motor]
+            a += mo.properties["mass"] * mo.properties["rotor_mass_frac"]
+        for c in n.children:
+            mo = motors[c.motor]
+            a += mo.properties["mass"] * (1 - mo.properties["rotor_mass_frac"])
+        if n.foot:
+            a += 1200.0 * 4 / 3 * math.pi * (n.foot[1] / 1000.0) ** 3
+        return a
+
+    for n in nodes + [base]:
+        src = float(sum(m.body_mass[b] for b in n.bodies))
+        n.mass = max(src - added(n), 0.02)
+
+    # ---- group mirrored limbs under each link into templates ----
+    params, used_names = [], set()
+    templates = {}
+
+    def pname(base_name, comp):
+        nm = _ident(re.sub(r"(_joint|_Joint)$", "", base_name)) + "_" + comp
+        k, out = 2, nm
+        while out in used_names:
+            out = f"{nm}{k}"
+            k += 1
+        used_names.add(out)
+        return out
+
+    def motor_z(n: Node):
+        s = 1.0 if float(np.dot(n.axis, n.anchor * [1, 1, 0])) >= -1e-6 else -1.0
+        return n.axis * s, s
+
+    def emit_joint(n: Node, tname, group, strip, ind, lines, prev, in_tpl=False):
+        """Write one template/inline joint. ``strip(name)`` gives the name used inside the template."""
+        jn_ = strip(n.name)
+        comps = []
+        for i, c in enumerate("xyz"):
+            v = float(n.delta[i])
+            if abs(v) < 0.05:
+                comps.append("0")
+                continue
+            p = pname(jn_, c)
+            lo, hi = sorted((v * 0.5, v * 1.6))
+            params.append((p, v, lo, hi, "mm", offset_desc(c, jn_, prev), group))
+            comps.append(p)
+        z, s = motor_z(n)
+        pad = "  " * ind
+        lines.append(f"{pad}- name: {jn_}")
+        lines.append(f"{pad}  motor: {n.motor}")
+        lines.append(f"{pad}  center: [{', '.join(comps)}]")
+        lines.append(f"{pad}  z: {_vec(z)}")
+        if s < 0:
+            lines.append(f"{pad}  sign: -1")
+        if n.range is not None:
+            lines.append(f"{pad}  range: [{_n(n.range[0], 2)}, {_n(n.range[1], 2)}]")
+        if abs(n.init) > 1e-6:
+            lines.append(f"{pad}  init: {_n(n.init, 2)}")
+        lines.append(f"{pad}  link:")
+        lines.append(f"{pad}    name: {strip(n.link)}")
+        lines.append(f"{pad}    mass: {_n(n.mass)}")
+        lines.append(f"{pad}    shape: {{type: ball_rod}}")
+        if n.foot is not None:
+            fc = []
+            for i, c in enumerate("xyz"):
+                v = float(n.foot[0][i])
+                if abs(v) < 0.05:
+                    fc.append("0")
+                    continue
+                p = pname(strip(n.link) + "_foot", c)
+                lo, hi = sorted((v * 0.5, v * 1.6))
+                params.append((p, v, lo, hi, "mm", foot_offset_desc(c, jn_), group))
+                fc.append(p)
+            pr = pname(strip(n.link) + "_foot", "r")
+            params.append((pr, n.foot[1], n.foot[1] * 0.5, n.foot[1] * 2, "mm", FOOT_RADIUS, group))
+            lines.append(f"{pad}    foot: {{pos: [{', '.join(fc)}], r: {pr}}}")
+        if n.children:
+            lines.append(f"{pad}    children:")
+            emit_children(n, strip, ind + 3, lines, group, jn_, inside=in_tpl)
+
+    def emit_children(parent: Node, strip, ind, lines, group, prev, inside=False):
+        kids = list(parent.children)
+        done = set()
+        pad = "  " * ind
+        for a in kids:
+            if id(a) in done:
+                continue
+            mates = []
+            if not inside:
+                for b in kids:
+                    if b is a or id(b) in done:
+                        continue
+                    for S in REFLECTIONS:
+                        if _match(a, b, S):
+                            mates.append((b, S))
+                            break
+            if not mates:
+                done.add(id(a))
+                emit_joint(a, None, group if inside else _group(a), strip, ind, lines, prev, in_tpl=inside)
+                continue
+            members = [(a, np.ones(3))] + mates
+            # canonical limb: left (y > 0) and front (x > 0) if there is one
+            members.sort(key=lambda t: (-np.sign(round(t[0].delta[1], 1)), -np.sign(round(t[0].delta[0], 1))))
+            canon = members[0][0]
+            Sc = members[0][1]
+            tname = _tpl_name(canon, templates)
+            cn = [n.name for n in canon.walk()] + [n.link for n in canon.walk()]
+            cpre = _common_prefix(cn)
+
+            def cstrip(s, p=cpre):
+                return s[len(p) :] if p and s.startswith(p) else s
+
+            tl = []
+            emit_joint(canon, tname, _group(canon), cstrip, 1, tl, None if parent is base else prev, in_tpl=True)
+            templates[tname] = tl
+            for b, Sb in members:
+                done.add(id(b))
+                S = Sb * Sc  # canonical -> this member
+                bn = [n.name for n in b.walk()] + [n.link for n in b.walk()]
+                bpre = _common_prefix(bn)
+                item = [f"use: {tname}"]
+                same = cpre and bpre and all(x[len(bpre) :] == y[len(cpre) :] for x, y in zip(bn, cn, strict=False))
+                if same:
+                    item.append(f"prefix: {bpre}")
+                elif b is not canon or not cpre:
+                    mp = ", ".join(f"{cstrip(y)}: {x}" for x, y in zip(bn, cn, strict=False) if cstrip(y) != x)
+                    if mp:
+                        item.append(f"names: {{{mp}}}")
+                elif cpre:
+                    item.append(f"prefix: {cpre}")
+                if not np.allclose(S, 1):
+                    item.append(f"reflect: [{', '.join(str(int(x)) for x in S)}]")
+                ov = []
+                for nc, nb in zip(canon.walk(), b.walk(), strict=False):
+                    o = []
+                    zc, sc_ = motor_z(nc)
+                    sb = float(np.sign(np.dot(S * zc, nb.axis)))
+                    if sb != sc_:
+                        o.append(f"sign: {int(sb)}")
+                    if nb.range is not None and (nc.range is None or max(abs(np.subtract(nb.range, nc.range))) > 0.05):
+                        o.append(f"range: [{_n(nb.range[0], 2)}, {_n(nb.range[1], 2)}]")
+                    if abs(nb.init - nc.init) > 0.01:
+                        o.append(f"init: {_n(nb.init, 2)}")
+                    if o:
+                        ov.append(f"{cstrip(nc.name)}: {{{', '.join(o)}}}")
+                if ov:
+                    item.append(f"joints: {{{', '.join(ov)}}}")
+                lines.append(f"{pad}- {{{', '.join(item)}}}")
+
+    def _group(n: Node):
+        s = " ".join(x.name.lower() for x in n.walk())
+        if any(k in s for k in ("shoulder", "elbow", "wrist")):
+            return "Arm"
+        if any(k in s for k in ("hip", "knee", "thigh", "calf", "haa", "hfe", "kfe", "ankle", "abad", "_hx", "_kn")):
+            return "Leg"
+        if any(k in s for k in ("waist", "torso", "head", "neck")):
+            return "Torso"
+        return "Chain"
+
+    def _tpl_name(n: Node, existing):
+        base_name = {"Arm": "arm", "Leg": "leg", "Torso": "torso"}.get(_group(n), "limb")
+        nm, k = base_name, 2
+        while nm in existing:
+            nm = f"{base_name}{k}"
+            k += 1
+        existing[nm] = None
+        return nm
+
+    body_lines = []
+    emit_children(base, lambda s: s, 2, body_lines, "Chain", None)
+
+    # ---- write the YAML ----
+    label = label or name
+    src_mass = float(sum(m.body_mass[b] for b in bodies))
+    lens = [float(np.linalg.norm(n.delta)) for n in nodes if n.parent is not None]
+    rod = float(np.clip(0.09 * (np.mean(lens) if lens else 200.0), 12, 36))
+    out = [
+        f'# Written by "bones import" from {source or Path(xml).name}. You can edit the parameters; '
+        "importing again overwrites this file.",
+        f"name: {name}",
+        f"label: {label}",
+    ]
+    if description:
+        out.append(f"description: {json.dumps(description, ensure_ascii=False)}")
+    if zh:
+        out.append("zh:")
+        out += [f"  {k}: {v}" for k, v in zh.items() if k in ("label", "description")]
+    meta = ["kind: benchmark", f"order: {order}", f'source: "{source or Path(xml).name}"']
+    if license:
+        meta.append(f'license: "{license}"')
+    out.append("meta:")
+    out += [f"  {x}" for x in meta]
+    compare_line = f"  compare: {{mass_src: {_n(src_mass)}, ndof_src: {len(nodes)}}}"
+    out.append(compare_line)
+    out.append(
+        "  # A point on each joint axis and the axis direction at the source model's zero pose (base frame, mm), "
+        "for checking"
+    )
+    out.append("  source_joints:")
+    for n in nodes:
+        out.append(f"    {n.name}: [{', '.join(_n(x, 2) for x in n.anchor)}, {', '.join(_n(x, 4) for x in n.axis)}]")
+    opts = [
+        f"floating: {'true' if floating else 'false'}",
+        "mirror_axes: false",
+        f"rod_diameter: {_n(rod, 1)}",
+        "ball_scale: 0.9",
+    ]
+    if not floating:
+        opts.append(f"base_height: {_n(p0[2] * 1000, 1)}")
+    out.append(f"options: {{{', '.join(opts)}}}")
+    out.append("params:")
+    w = max(len(p[0]) for p in params) if params else 4
+    for p, v, lo, hi, _unit, desc, group in params:
+        fields = f"value: {_n(v, 2)}, min: {_n(lo, 1)}, max: {_n(hi, 1)}, desc: {desc}, group: {group}"
+        out.append(f"  {p + ':':{w + 1}s} {{{fields}}}")
+    out.append("motors:")
+    for t, a in alias.items():
+        users = sum(1 for n in nodes if n.motor == a)
+        out.append(f"  {a}: {{generic: {{tau_peak: {_n(t, 2)}}}}}   # {users} joints")
+    if any(v for v in templates.values()):
+        out.append("templates:")
+        for tn, tl in templates.items():
+            out.append(f"  {tn}:")
+            first = tl[0].replace("- name:", "  name:", 1)
+            out.append("  " + first)
+            out += ["  " + x for x in tl[1:]]
+    out.append("base:")
+    out.append(f"  name: {base.link}")
+    out.append(f"  mass: {_n(base.mass)}")
+    if floating and len(base.children) >= 3:
+        out.append("  shape: {type: auto}")
+    else:
+        out.append("  shapes:")
+        out.append("    - {type: ball_rod}")
+        if not floating:
+            out.append("    - {type: cylinder, p0: [0, 0, 0], p1: [0, 0, 12], r: 70}")
+    out.append("  children:")
+    out += body_lines
+    path = Path(out_dir or library_dirs("robots")[0]) / f"{name}.yaml"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("\n".join(out) + "\n", encoding="utf-8")
+
+    # ---- appearance meshes ----
+    if skin:
+        _write_skin(m, d, name, bodies, node_of, base, R0, p0, max_faces)
+
+    # ---- compare with the source ----
+    cmp_ = compare(path)
+    errors = f"max_joint_err_mm: {_n(cmp_['max_joint_err_mm'], 4)}, max_axis_err_deg: {_n(cmp_['max_axis_err_deg'], 4)}"
+    text = path.read_text(encoding="utf-8").replace(compare_line, f"{compare_line[:-1]}, {errors}}}")
+    path.write_text(text, encoding="utf-8")
+    if notes:
+        print("  note:", "; ".join(sorted(set(notes))))
+    print(
+        f"  {name}: {len(nodes)} joints, source mass {src_mass:.2f} kg, generated {cmp_['mass']:.2f} kg, "
+        f"max joint error {cmp_['max_joint_err_mm']:.4f} mm, axis {cmp_['max_axis_err_deg']:.4f} deg"
+    )
+    return path
+
+
+def compare(spec_path) -> dict:
+    """Build the spec and measure how far its joint axes are from the ones recorded from the source."""
+    from .mjcf import build
+    from .spec import load_spec, resolve
+
+    robot = resolve(load_spec(spec_path))
+    ref = (robot.meta or {}).get("source_joints") or {}
+    b = build(robot, scene=False, floating=False)
+    m = b.model
+    dd = mujoco.MjData(m)
+    mujoco.mj_forward(m, dd)  # zero pose
+    base = dd.xpos[m.body(robot.base.name).id]
+    perr, aerr = 0.0, 0.0
+    for nme, v in ref.items():
+        j = m.joint(nme).id
+        a = (dd.xanchor[j] - base) * 1000.0
+        ax = dd.xaxis[j]
+        u = np.array(v[3:6], float)
+        dp = a - np.array(v[:3], float)
+        dp = dp - u * float(np.dot(dp, u))  # sliding along the axis does not matter
+        perr = max(perr, float(np.linalg.norm(dp)))
+        aerr = max(aerr, float(np.degrees(np.arccos(np.clip(np.dot(ax, u), -1, 1)))))
+    return {"max_joint_err_mm": perr, "max_axis_err_deg": aerr, "mass": b.info["mass"], "ndof": b.info["ndof"]}
+
+
+def _write_skin(m, d, name, bodies, node_of, base, R0, p0, max_faces):
+    from .skins import write_pack
+
+    G = mujoco.mjtGeom
+    vis = [
+        g
+        for g in range(m.ngeom)
+        if int(m.geom_bodyid[g]) in bodies
+        and m.geom_contype[g] == 0
+        and m.geom_conaffinity[g] == 0
+        and m.geom_type[g] not in (G.mjGEOM_PLANE, G.mjGEOM_HFIELD)
+    ]
+    if not vis:
+        vis = [
+            g
+            for g in range(m.ngeom)
+            if int(m.geom_bodyid[g]) in bodies and m.geom_type[g] not in (G.mjGEOM_PLANE, G.mjGEOM_HFIELD)
+        ]
+    raw, links = {}, {}
+    for g in vis:
+        if m.geom_rgba[g, 3] < 0.05:
+            continue
+        if m.geom_type[g] == G.mjGEOM_MESH:
+            keyk = ("mesh", int(m.geom_dataid[g]))
+            if keyk not in raw:
+                raw[keyk] = _mesh_arrays(m, keyk[1])
+        else:
+            pm = _primitive_mesh(m, g)
+            if pm is None:
+                continue
+            keyk = ("prim", g)
+            raw[keyk] = pm
+        nd = node_of[int(m.geom_bodyid[g])]
+        rgba = m.geom_rgba[g].copy()
+        if m.geom_matid[g] >= 0:
+            mid_ = int(m.geom_matid[g])
+            rgba = m.mat_rgba[mid_].copy()
+            tex = [int(t) for t in np.atleast_1d(m.mat_texid[mid_]) if t >= 0]
+            if tex:  # textured: use the texture's mean colour, we do not ship textures
+                t = tex[0]
+                n = int(m.tex_height[t]) * int(m.tex_width[t]) * int(m.tex_nchannel[t])
+                px = np.asarray(m.tex_data[int(m.tex_adr[t]) : int(m.tex_adr[t]) + n], float).reshape(
+                    -1, int(m.tex_nchannel[t])
+                )
+                rgba[:3] = rgba[:3] * px[:, :3].mean(0) / 255.0
+        Rg = R0.T @ d.geom_xmat[g].reshape(3, 3)
+        q = np.zeros(4)
+        mujoco.mju_mat2Quat(q, Rg.ravel())
+        pos = R0.T @ (d.geom_xpos[g] - p0) - nd.anchor / 1000.0
+        links.setdefault(nd.link, []).append(
+            {
+                "key": keyk,
+                "pos": [round(float(x), 6) for x in pos],
+                "quat": [round(float(x), 6) for x in q],
+                "rgba": [round(float(x), 3) for x in rgba],
+            }
+        )
+    if not raw:
+        return None
+    total = sum(len(f) for _, f in raw.values())
+    meshes, index = [], {}
+    for k, (v, f) in raw.items():
+        target = max(200, int(max_faces * len(f) / total)) if total > max_faces else len(f)
+        v2, f2 = decimate(v, f, target)
+        index[k] = len(meshes)
+        meshes.append({"name": f"{k[0]}{k[1]}", "verts": v2, "faces": f2})
+    for items in links.values():
+        for it in items:
+            it["mesh"] = index[it.pop("key")]
+    return write_pack(name, links, meshes)

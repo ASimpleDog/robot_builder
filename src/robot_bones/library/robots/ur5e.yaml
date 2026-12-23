@@ -1,0 +1,104 @@
+# Written by "bones import" from MuJoCo Menagerie universal_robots_ur5e. You can edit the parameters; importing again overwrites this file.
+name: ur5e
+label: UR5e arm
+description: "Universal Robots UR5e, a 6-axis arm on a fixed base."
+zh:
+  label: UR5e 机械臂
+  description: Universal Robots UR5e，6 轴单臂，固定基座。
+meta:
+  kind: benchmark
+  order: 45
+  source: "MuJoCo Menagerie universal_robots_ur5e"
+  license: "BSD-3-Clause"
+  compare: {mass_src: 20.995, ndof_src: 6, max_joint_err_mm: 0, max_axis_err_deg: 0}
+  # A point on each joint axis and the axis direction at the source model's zero pose (base frame, mm), for checking
+  source_joints:
+    shoulder_pan_joint: [0, 0, 163, 0, 0, 1]
+    shoulder_lift_joint: [0, 138, 163, 0, 1, 0]
+    elbow_joint: [425, 7, 163, 0, 1, 0]
+    wrist_1_joint: [817, 7, 163, 0, 1, 0]
+    wrist_2_joint: [817, 134, 163, 0, 0, -1]
+    wrist_3_joint: [817, 134, 63, 0, 1, 0]
+options: {floating: false, mirror_axes: false, rod_diameter: 21.6, ball_scale: 0.9, base_height: 0}
+params:
+  shoulder_pan_z:  {value: 163, min: 81.5, max: 260.8, desc: z offset of the shoulder_pan_joint axis from the base origin, group: Arm}
+  shoulder_lift_y: {value: 138, min: 69, max: 220.8, desc: y offset of the shoulder_lift_joint axis from the shoulder_pan_joint axis, group: Arm}
+  elbow_x:         {value: 425, min: 212.5, max: 680, desc: x offset of the elbow_joint axis from the shoulder_lift_joint axis, group: Arm}
+  elbow_y:         {value: -131, min: -209.6, max: -65.5, desc: y offset of the elbow_joint axis from the shoulder_lift_joint axis, group: Arm}
+  wrist_1_x:       {value: 392, min: 196, max: 627.2, desc: x offset of the wrist_1_joint axis from the elbow_joint axis, group: Arm}
+  wrist_2_y:       {value: 127, min: 63.5, max: 203.2, desc: y offset of the wrist_2_joint axis from the wrist_1_joint axis, group: Arm}
+  wrist_3_z:       {value: -100, min: -160, max: -50, desc: z offset of the wrist_3_joint axis from the wrist_2_joint axis, group: Arm}
+motors:
+  m28: {generic: {tau_peak: 28}}   # 3 joints
+  m150: {generic: {tau_peak: 150}}   # 3 joints
+base:
+  name: base
+  mass: 2.346
+  shapes:
+    - {type: ball_rod}
+    - {type: cylinder, p0: [0, 0, 0], p1: [0, 0, 12], r: 70}
+  children:
+    - name: shoulder_pan_joint
+      motor: m150
+      center: [0, 0, shoulder_pan_z]
+      z: [0, 0, 1]
+      range: [-360, 360]
+      init: -90
+      link:
+        name: shoulder_link
+        mass: 1.863
+        shape: {type: ball_rod}
+        children:
+          - name: shoulder_lift_joint
+            motor: m150
+            center: [0, shoulder_lift_y, 0]
+            z: [0, 1, 0]
+            range: [-360, 360]
+            init: -90
+            link:
+              name: upper_arm_link
+              mass: 6.556
+              shape: {type: ball_rod}
+              children:
+                - name: elbow_joint
+                  motor: m150
+                  center: [elbow_x, elbow_y, 0]
+                  z: [0, 1, 0]
+                  range: [-179.99, 179.99]
+                  init: 90
+                  link:
+                    name: forearm_link
+                    mass: 1.551
+                    shape: {type: ball_rod}
+                    children:
+                      - name: wrist_1_joint
+                        motor: m28
+                        center: [wrist_1_x, 0, 0]
+                        z: [0, 1, 0]
+                        range: [-360, 360]
+                        init: -90
+                        link:
+                          name: wrist_1_link
+                          mass: 0.618
+                          shape: {type: ball_rod}
+                          children:
+                            - name: wrist_2_joint
+                              motor: m28
+                              center: [0, wrist_2_y, 0]
+                              z: [0, 0, -1]
+                              range: [-360, 360]
+                              init: -90
+                              link:
+                                name: wrist_2_link
+                                mass: 0.618
+                                shape: {type: ball_rod}
+                                children:
+                                  - name: wrist_3_joint
+                                    motor: m28
+                                    center: [0, 0, wrist_3_z]
+                                    z: [0, 1, 0]
+                                    range: [-360, 360]
+                                    link:
+                                      name: wrist_3_link
+                                      mass: 0.129
+                                      shape: {type: ball_rod}

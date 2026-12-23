@@ -1,0 +1,30 @@
+# RobStride EduLite05 as three coaxial cylinders (mm) plus properties.
+name: edulite05
+label: RobStride EduLite05
+vendor: RobStride
+geometry:
+  d_body: 46
+  h_body: 29.6
+  d_back: 36.6
+  h_back: 14.4
+  d_flange: 19.3
+  h_flange: 1.5
+properties:
+  mass: 0.242            # kg
+  tau_peak: 6         # N·m
+  tau_rated: 1.8        # N·m
+  gear_ratio: 9
+  speed_noload: 430    # rpm at 48 V
+  rotor_inertia: 7.61e-06 # kg m^2
+  damping: 0.0083          # N m s/rad
+  frictionloss: 0.025     # N m
+  rotor_mass_frac: 0.1
+catalog:
+  voltage: 48            # V, rated
+  voltage_min: 15
+  voltage_max: 60
+  kt: 0.94               # N·m/Arms
+  current_rated: 2.6    # A, phase peak
+  current_peak: 11     # A, phase peak
+  poles: 20
+  encoders: 2

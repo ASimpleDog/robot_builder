@@ -1,0 +1,77 @@
+# Written by "bones import" from limxdynamics/robot-description PF_TRON1A. You can edit the parameters; importing again overwrites this file.
+name: tron1
+label: LimX TRON 1 (point foot)
+description: "LimX Dynamics TRON 1, a biped with point feet and 3 joints per leg."
+zh:
+  label: LimX TRON 1（点足）
+  description: 逐际动力 TRON 1 点足双足，每条腿 3 个关节。
+meta:
+  kind: benchmark
+  order: 30
+  source: "limxdynamics/robot-description PF_TRON1A"
+  license: "Apache-2.0"
+  compare: {mass_src: 18.233, ndof_src: 6, max_joint_err_mm: 0, max_axis_err_deg: 0}
+  # A point on each joint axis and the axis direction at the source model's zero pose (base frame, mm), for checking
+  source_joints:
+    abad_L_Joint: [55.56, 105, -260.2, 1, 0, 0]
+    hip_L_Joint: [-21.44, 125.5, -260.2, 0, 1, 0]
+    knee_L_Joint: [-171.44, 105, -520.01, 0, -1, 0]
+    abad_R_Joint: [55.56, -105, -260.2, 1, 0, 0]
+    hip_R_Joint: [-21.44, -125.5, -260.2, 0, -1, 0]
+    knee_R_Joint: [-171.44, -105, -520.01, 0, 1, 0]
+options: {floating: true, mirror_axes: false, rod_diameter: 17.1, ball_scale: 0.9}
+params:
+  abad_L_x:           {value: 55.56, min: 27.8, max: 88.9, desc: x offset of the abad_L_Joint axis from the base origin, group: Leg}
+  abad_L_y:           {value: 105, min: 52.5, max: 168, desc: y offset of the abad_L_Joint axis from the base origin, group: Leg}
+  abad_L_z:           {value: -260.2, min: -416.3, max: -130.1, desc: z offset of the abad_L_Joint axis from the base origin, group: Leg}
+  hip_L_x:            {value: -77, min: -123.2, max: -38.5, desc: x offset of the hip_L_Joint axis from the abad_L_Joint axis, group: Leg}
+  hip_L_y:            {value: 20.5, min: 10.2, max: 32.8, desc: y offset of the hip_L_Joint axis from the abad_L_Joint axis, group: Leg}
+  knee_L_x:           {value: -150, min: -240, max: -75, desc: x offset of the knee_L_Joint axis from the hip_L_Joint axis, group: Leg}
+  knee_L_y:           {value: -20.5, min: -32.8, max: -10.2, desc: y offset of the knee_L_Joint axis from the hip_L_Joint axis, group: Leg}
+  knee_L_z:           {value: -259.81, min: -415.7, max: -129.9, desc: z offset of the knee_L_Joint axis from the hip_L_Joint axis, group: Leg}
+  knee_L_Link_foot_x: {value: 150, min: 75, max: 240, desc: x offset of the foot centre from the knee_L_Joint axis, group: Leg}
+  knee_L_Link_foot_z: {value: -259.8, min: -415.7, max: -129.9, desc: z offset of the foot centre from the knee_L_Joint axis, group: Leg}
+  knee_L_Link_foot_r: {value: 32, min: 16, max: 64, desc: Radius of the foot ball, group: Leg}
+motors:
+  m80: {generic: {tau_peak: 80}}   # 6 joints
+templates:
+  leg:
+      name: abad_L_Joint
+      motor: m80
+      center: [abad_L_x, abad_L_y, abad_L_z]
+      z: [1, 0, 0]
+      range: [-22, 80]
+      link:
+        name: abad_L_Link
+        mass: 0.26
+        shape: {type: ball_rod}
+        children:
+          - name: hip_L_Joint
+            motor: m80
+            center: [hip_L_x, hip_L_y, 0]
+            z: [0, 1, 0]
+            range: [-58, 80]
+            link:
+              name: hip_L_Link
+              mass: 1.091
+              shape: {type: ball_rod}
+              children:
+                - name: knee_L_Joint
+                  motor: m80
+                  center: [knee_L_x, knee_L_y, knee_L_z]
+                  z: [0, 1, 0]
+                  sign: -1
+                  range: [-50, 78]
+                  link:
+                    name: knee_L_Link
+                    mass: 0.264
+                    shape: {type: ball_rod}
+                    foot: {pos: [knee_L_Link_foot_x, 0, knee_L_Link_foot_z], r: knee_L_Link_foot_r}
+base:
+  name: base_Link
+  mass: 7.419
+  shapes:
+    - {type: ball_rod}
+  children:
+    - {use: leg}
+    - {use: leg, names: {abad_L_Joint: abad_R_Joint, hip_L_Joint: hip_R_Joint, knee_L_Joint: knee_R_Joint, abad_L_Link: abad_R_Link, hip_L_Link: hip_R_Link, knee_L_Link: knee_R_Link}, reflect: [1, -1, 1], joints: {abad_L_Joint: {range: [-80, 22]}, hip_L_Joint: {range: [-80, 58]}, knee_L_Joint: {range: [-78, 50]}}}

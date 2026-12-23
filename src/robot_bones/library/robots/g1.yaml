@@ -1,0 +1,262 @@
+# Written by "bones import" from MuJoCo Menagerie unitree_g1. You can edit the parameters; importing again overwrites this file.
+name: g1
+label: Unitree G1
+description: "Unitree G1 humanoid with 29 joints."
+zh:
+  description: Unitree G1 人形，29 个关节。
+meta:
+  kind: benchmark
+  order: 40
+  source: "MuJoCo Menagerie unitree_g1"
+  license: "BSD-3-Clause"
+  compare: {mass_src: 33.341, ndof_src: 29, max_joint_err_mm: 0.0316, max_axis_err_deg: 0.5433}
+  # A point on each joint axis and the axis direction at the source model's zero pose (base frame, mm), for checking
+  source_joints:
+    left_hip_pitch_joint: [0, 64.45, -102.7, 0, 1, 0]
+    left_hip_roll_joint: [0, 116.45, -133.16, 0.9847, 0, 0.174]
+    left_hip_yaw_joint: [46.22, 116.45, -251.04, -0.174, 0, 0.9847]
+    left_knee_joint: [0, 118.6, -439.3, 0, 1, 0]
+    left_ankle_pitch_joint: [0, 118.51, -739.31, 0, 1, 0]
+    left_ankle_roll_joint: [0, 118.51, -756.86, 1, 0, 0]
+    right_hip_pitch_joint: [0, -64.45, -102.7, 0, 1, 0]
+    right_hip_roll_joint: [0, -116.45, -133.16, 0.9847, 0, 0.174]
+    right_hip_yaw_joint: [46.22, -116.45, -251.04, -0.174, 0, 0.9847]
+    right_knee_joint: [0, -118.6, -439.3, 0, 1, 0]
+    right_ankle_pitch_joint: [0, -118.51, -739.31, 0, 1, 0]
+    right_ankle_roll_joint: [0, -118.51, -756.86, 1, 0, 0]
+    waist_yaw_joint: [0, 0, 0, 0, 0, 1]
+    waist_roll_joint: [-3.96, 0, 44, 1, 0, 0]
+    waist_pitch_joint: [-3.96, 0, 44, 0, 1, 0]
+    left_shoulder_pitch_joint: [-0.01, 100.22, 291.78, 0.0002, 0.9612, 0.2757]
+    left_shoulder_roll_joint: [0, 140.56, 288.96, 1, -0.0002, -0.0001]
+    left_shoulder_yaw_joint: [0, 146.81, 185.76, 0.0001, -0.0001, 1]
+    left_elbow_joint: [15.77, 146.81, 105.24, 0.0002, 1, 0.0001]
+    left_wrist_roll_joint: [115.77, 148.68, 95.24, 1, -0.0002, -0.0001]
+    left_wrist_pitch_joint: [153.77, 148.67, 95.24, 0.0002, 1, 0.0001]
+    left_wrist_yaw_joint: [199.77, 148.66, 95.23, 0.0001, -0.0001, 1]
+    right_shoulder_pitch_joint: [-0.01, -100.21, 291.78, -0.0002, 0.9612, -0.2757]
+    right_shoulder_roll_joint: [0, -140.55, 288.96, 1, 0.0002, -0.0001]
+    right_shoulder_yaw_joint: [0, -146.8, 185.76, 0.0001, 0.0001, 1]
+    right_elbow_joint: [15.77, -146.8, 105.24, -0.0002, 1, -0.0001]
+    right_wrist_roll_joint: [115.77, -148.67, 95.24, 1, 0.0002, -0.0001]
+    right_wrist_pitch_joint: [153.77, -148.66, 95.24, -0.0002, 1, -0.0001]
+    right_wrist_yaw_joint: [199.77, -148.65, 95.23, 0.0001, 0.0001, 1]
+options: {floating: true, mirror_axes: false, rod_diameter: 12, ball_scale: 0.9}
+params:
+  hip_pitch_y:            {value: 64.45, min: 32.2, max: 103.1, desc: y offset of the hip_pitch_joint axis from the base origin, group: Leg}
+  hip_pitch_z:            {value: -102.7, min: -164.3, max: -51.4, desc: z offset of the hip_pitch_joint axis from the base origin, group: Leg}
+  hip_roll_y:             {value: 52, min: 26, max: 83.2, desc: y offset of the hip_roll_joint axis from the hip_pitch_joint axis, group: Leg}
+  hip_roll_z:             {value: -30.46, min: -48.7, max: -15.2, desc: z offset of the hip_roll_joint axis from the hip_pitch_joint axis, group: Leg}
+  hip_yaw_x:              {value: 46.22, min: 23.1, max: 73.9, desc: x offset of the hip_yaw_joint axis from the hip_roll_joint axis, group: Leg}
+  hip_yaw_z:              {value: -117.88, min: -188.6, max: -58.9, desc: z offset of the hip_yaw_joint axis from the hip_roll_joint axis, group: Leg}
+  knee_x:                 {value: -46.22, min: -74, max: -23.1, desc: x offset of the knee_joint axis from the hip_yaw_joint axis, group: Leg}
+  knee_y:                 {value: 2.15, min: 1.1, max: 3.4, desc: y offset of the knee_joint axis from the hip_yaw_joint axis, group: Leg}
+  knee_z:                 {value: -188.25, min: -301.2, max: -94.1, desc: z offset of the knee_joint axis from the hip_yaw_joint axis, group: Leg}
+  ankle_pitch_y:          {value: -0.09, min: -0.2, max: 0, desc: y offset of the ankle_pitch_joint axis from the knee_joint axis, group: Leg}
+  ankle_pitch_z:          {value: -300.01, min: -480, max: -150, desc: z offset of the ankle_pitch_joint axis from the knee_joint axis, group: Leg}
+  ankle_roll_z:           {value: -17.56, min: -28.1, max: -8.8, desc: z offset of the ankle_roll_joint axis from the ankle_pitch_joint axis, group: Leg}
+  ankle_roll_link_foot_x: {value: -50, min: -80, max: -25, desc: x offset of the foot centre from the ankle_roll_joint axis, group: Leg}
+  ankle_roll_link_foot_y: {value: 25, min: 12.5, max: 40, desc: y offset of the foot centre from the ankle_roll_joint axis, group: Leg}
+  ankle_roll_link_foot_z: {value: -30, min: -48, max: -15, desc: z offset of the foot centre from the ankle_roll_joint axis, group: Leg}
+  ankle_roll_link_foot_r: {value: 5, min: 2.5, max: 10, desc: Radius of the foot ball, group: Leg}
+  waist_roll_x:           {value: -3.96, min: -6.3, max: -2, desc: x offset of the waist_roll_joint axis from the waist_yaw_joint axis, group: Arm}
+  waist_roll_z:           {value: 44, min: 22, max: 70.4, desc: z offset of the waist_roll_joint axis from the waist_yaw_joint axis, group: Arm}
+  shoulder_pitch_x:       {value: 3.96, min: 2, max: 6.3, desc: x offset of the shoulder_pitch_joint axis from the waist_pitch_joint axis, group: Arm}
+  shoulder_pitch_y:       {value: 100.22, min: 50.1, max: 160.4, desc: y offset of the shoulder_pitch_joint axis from the waist_pitch_joint axis, group: Arm}
+  shoulder_pitch_z:       {value: 247.78, min: 123.9, max: 396.4, desc: z offset of the shoulder_pitch_joint axis from the waist_pitch_joint axis, group: Arm}
+  shoulder_roll_y:        {value: 40.34, min: 20.2, max: 64.5, desc: y offset of the shoulder_roll_joint axis from the shoulder_pitch_joint axis, group: Arm}
+  shoulder_roll_z:        {value: -2.82, min: -4.5, max: -1.4, desc: z offset of the shoulder_roll_joint axis from the shoulder_pitch_joint axis, group: Arm}
+  shoulder_yaw_y:         {value: 6.25, min: 3.1, max: 10, desc: y offset of the shoulder_yaw_joint axis from the shoulder_roll_joint axis, group: Arm}
+  shoulder_yaw_z:         {value: -103.2, min: -165.1, max: -51.6, desc: z offset of the shoulder_yaw_joint axis from the shoulder_roll_joint axis, group: Arm}
+  elbow_x:                {value: 15.78, min: 7.9, max: 25.2, desc: x offset of the elbow_joint axis from the shoulder_yaw_joint axis, group: Arm}
+  elbow_z:                {value: -80.52, min: -128.8, max: -40.3, desc: z offset of the elbow_joint axis from the shoulder_yaw_joint axis, group: Arm}
+  wrist_roll_x:           {value: 100, min: 50, max: 160, desc: x offset of the wrist_roll_joint axis from the elbow_joint axis, group: Arm}
+  wrist_roll_y:           {value: 1.87, min: 0.9, max: 3, desc: y offset of the wrist_roll_joint axis from the elbow_joint axis, group: Arm}
+  wrist_roll_z:           {value: -10.01, min: -16, max: -5, desc: z offset of the wrist_roll_joint axis from the elbow_joint axis, group: Arm}
+  wrist_pitch_x:          {value: 38, min: 19, max: 60.8, desc: x offset of the wrist_pitch_joint axis from the wrist_roll_joint axis, group: Arm}
+  wrist_yaw_x:            {value: 46, min: 23, max: 73.6, desc: x offset of the wrist_yaw_joint axis from the wrist_pitch_joint axis, group: Arm}
+motors:
+  m5: {generic: {tau_peak: 5}}   # 4 joints
+  m25: {generic: {tau_peak: 25}}   # 10 joints
+  m50: {generic: {tau_peak: 50}}   # 6 joints
+  m88: {generic: {tau_peak: 88}}   # 5 joints
+  m139: {generic: {tau_peak: 139}}   # 4 joints
+templates:
+  leg:
+      name: hip_pitch_joint
+      motor: m88
+      center: [0, hip_pitch_y, hip_pitch_z]
+      z: [0, 1, 0]
+      range: [-145, 165]
+      link:
+        name: hip_pitch_link
+        mass: 0.02
+        shape: {type: ball_rod}
+        children:
+          - name: hip_roll_joint
+            motor: m139
+            center: [0, hip_roll_y, hip_roll_z]
+            z: [0.9847, 0, 0.174]
+            range: [-30, 170]
+            link:
+              name: hip_roll_link
+              mass: 0.186
+              shape: {type: ball_rod}
+              children:
+                - name: hip_yaw_joint
+                  motor: m88
+                  center: [hip_yaw_x, 0, hip_yaw_z]
+                  z: [0.174, 0, -0.9847]
+                  sign: -1
+                  range: [-158, 158]
+                  link:
+                    name: hip_yaw_link
+                    mass: 0.02
+                    shape: {type: ball_rod}
+                    children:
+                      - name: knee_joint
+                        motor: m139
+                        center: [knee_x, knee_y, knee_z]
+                        z: [0, 1, 0]
+                        range: [-5, 165]
+                        link:
+                          name: knee_link
+                          mass: 0.962
+                          shape: {type: ball_rod}
+                          children:
+                            - name: ankle_pitch_joint
+                              motor: m50
+                              center: [0, ankle_pitch_y, ankle_pitch_z]
+                              z: [0, 1, 0]
+                              range: [-50, 30]
+                              link:
+                                name: ankle_pitch_link
+                                mass: 0.02
+                                shape: {type: ball_rod}
+                                children:
+                                  - name: ankle_roll_joint
+                                    motor: m50
+                                    center: [0, 0, ankle_roll_z]
+                                    z: [-1, 0, 0]
+                                    sign: -1
+                                    range: [-15, 15]
+                                    link:
+                                      name: ankle_roll_link
+                                      mass: 0.519
+                                      shape: {type: ball_rod}
+                                      foot: {pos: [ankle_roll_link_foot_x, ankle_roll_link_foot_y, ankle_roll_link_foot_z], r: ankle_roll_link_foot_r}
+  arm:
+      name: shoulder_pitch_joint
+      motor: m25
+      center: [shoulder_pitch_x, shoulder_pitch_y, shoulder_pitch_z]
+      z: [0.0002, 0.9612, 0.2757]
+      range: [-177, 153]
+      init: 11.46
+      link:
+        name: shoulder_pitch_link
+        mass: 0.161
+        shape: {type: ball_rod}
+        children:
+          - name: shoulder_roll_joint
+            motor: m25
+            center: [0, shoulder_roll_y, shoulder_roll_z]
+            z: [-1, 0.0002, 0.0001]
+            sign: -1
+            range: [-91, 129]
+            init: 11.46
+            link:
+              name: shoulder_roll_link
+              mass: 0.086
+              shape: {type: ball_rod}
+              children:
+                - name: shoulder_yaw_joint
+                  motor: m25
+                  center: [0, shoulder_yaw_y, shoulder_yaw_z]
+                  z: [-0.0001, 0.0001, -1]
+                  sign: -1
+                  range: [-150, 150]
+                  link:
+                    name: shoulder_yaw_link
+                    mass: 0.177
+                    shape: {type: ball_rod}
+                    children:
+                      - name: elbow_joint
+                        motor: m25
+                        center: [elbow_x, 0, elbow_z]
+                        z: [0.0002, 1, 0.0001]
+                        range: [-60, 120]
+                        init: 73.34
+                        link:
+                          name: elbow_link
+                          mass: 0.043
+                          shape: {type: ball_rod}
+                          children:
+                            - name: wrist_roll_joint
+                              motor: m25
+                              center: [wrist_roll_x, wrist_roll_y, wrist_roll_z]
+                              z: [1, -0.0002, -0.0001]
+                              range: [-113, 113]
+                              link:
+                                name: wrist_roll_link
+                                mass: 0.02
+                                shape: {type: ball_rod}
+                                children:
+                                  - name: wrist_pitch_joint
+                                    motor: m5
+                                    center: [wrist_pitch_x, 0, 0]
+                                    z: [0.0002, 1, 0.0001]
+                                    range: [-92.5, 92.5]
+                                    link:
+                                      name: wrist_pitch_link
+                                      mass: 0.293
+                                      shape: {type: ball_rod}
+                                      children:
+                                        - name: wrist_yaw_joint
+                                          motor: m5
+                                          center: [wrist_yaw_x, 0, 0]
+                                          z: [0.0001, -0.0001, 1]
+                                          range: [-92.5, 92.5]
+                                          link:
+                                            name: wrist_yaw_link
+                                            mass: 0.236
+                                            shape: {type: ball_rod}
+base:
+  name: pelvis
+  mass: 0.335
+  shape: {type: auto}
+  children:
+    - {use: leg, prefix: left_}
+    - {use: leg, prefix: right_, reflect: [1, -1, 1], joints: {hip_pitch_joint: {sign: -1}, hip_roll_joint: {range: [-170, 30]}, knee_joint: {sign: -1}, ankle_pitch_joint: {sign: -1}}}
+    - name: waist_yaw_joint
+      motor: m88
+      center: [0, 0, 0]
+      z: [0, 0, 1]
+      range: [-150, 150]
+      link:
+        name: waist_yaw_link
+        mass: 0.02
+        shape: {type: ball_rod}
+        children:
+          - name: waist_roll_joint
+            motor: m50
+            center: [waist_roll_x, 0, waist_roll_z]
+            z: [-1, 0, 0]
+            sign: -1
+            range: [-29.79, 29.79]
+            link:
+              name: waist_roll_link
+              mass: 0.02
+              shape: {type: ball_rod}
+              children:
+                - name: waist_pitch_joint
+                  motor: m50
+                  center: [0, 0, 0]
+                  z: [0, 1, 0]
+                  range: [-29.79, 29.79]
+                  link:
+                    name: torso_link
+                    mass: 6.727
+                    shape: {type: ball_rod}
+                    children:
+                      - {use: arm, prefix: left_}
+                      - {use: arm, prefix: right_, reflect: [1, -1, 1], joints: {shoulder_pitch_joint: {sign: -1}, shoulder_roll_joint: {range: [-129, 91], init: -11.46}, elbow_joint: {sign: -1}, wrist_pitch_joint: {sign: -1}}}

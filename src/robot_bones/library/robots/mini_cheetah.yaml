@@ -1,0 +1,84 @@
+# Written by "bones import" from Improbable-AI/rapid-locomotion-rl mini_cheetah.urdf. You can edit the parameters; importing again overwrites this file.
+name: mini_cheetah
+label: MIT Mini Cheetah
+description: "MIT Mini Cheetah. The source file is a URDF, and the torque limits are its effort values (hip 18, knee 26 N·m)."
+zh:
+  description: MIT Mini Cheetah。原文件是 URDF，扭矩上限取其中的 effort（髋 18、膝 26 N·m）。
+meta:
+  kind: benchmark
+  order: 24
+  source: "Improbable-AI/rapid-locomotion-rl mini_cheetah.urdf"
+  license: "MIT"
+  compare: {mass_src: 12.393, ndof_src: 12, max_joint_err_mm: 0, max_axis_err_deg: 0}
+  # A point on each joint axis and the axis direction at the source model's zero pose (base frame, mm), for checking
+  source_joints:
+    FR_hip_joint: [190, -49, 0, 1, 0, 0]
+    FR_thigh_joint: [190, -111, 0, 0, -1, 0]
+    FR_calf_joint: [190, -111, -209, 0, -1, 0]
+    FL_hip_joint: [190, 49, 0, 1, 0, 0]
+    FL_thigh_joint: [190, 111, 0, 0, -1, 0]
+    FL_calf_joint: [190, 111, -209, 0, -1, 0]
+    RR_hip_joint: [-190, -49, 0, 1, 0, 0]
+    RR_thigh_joint: [-190, -111, 0, 0, -1, 0]
+    RR_calf_joint: [-190, -111, -209, 0, -1, 0]
+    RL_hip_joint: [-190, 49, 0, 1, 0, 0]
+    RL_thigh_joint: [-190, 111, 0, 0, -1, 0]
+    RL_calf_joint: [-190, 111, -209, 0, -1, 0]
+options: {floating: true, mirror_axes: false, rod_diameter: 12.2, ball_scale: 0.9}
+params:
+  hip_x:       {value: 190, min: 95, max: 304, desc: x offset of the hip_joint axis from the base origin, group: Leg}
+  hip_y:       {value: 49, min: 24.5, max: 78.4, desc: y offset of the hip_joint axis from the base origin, group: Leg}
+  thigh_y:     {value: 62, min: 31, max: 99.2, desc: y offset of the thigh_joint axis from the hip_joint axis, group: Leg}
+  calf_z:      {value: -209, min: -334.4, max: -104.5, desc: z offset of the calf_joint axis from the thigh_joint axis, group: Leg}
+  calf_foot_x: {value: 0.2, min: 0.1, max: 0.3, desc: x offset of the foot centre from the calf_joint axis, group: Leg}
+  calf_foot_y: {value: 0.87, min: 0.4, max: 1.4, desc: y offset of the foot centre from the calf_joint axis, group: Leg}
+  calf_foot_z: {value: -181.07, min: -289.7, max: -90.5, desc: z offset of the foot centre from the calf_joint axis, group: Leg}
+  calf_foot_r: {value: 20, min: 10, max: 40, desc: Radius of the foot ball, group: Leg}
+motors:
+  m18: {generic: {tau_peak: 18}}   # 8 joints
+  m26: {generic: {tau_peak: 26}}   # 4 joints
+templates:
+  leg:
+      name: hip_joint
+      motor: m18
+      center: [hip_x, hip_y, 0]
+      z: [1, 0, 0]
+      range: [-91.67, 91.67]
+      link:
+        name: hip
+        mass: 0.092
+        shape: {type: ball_rod}
+        children:
+          - name: thigh_joint
+            motor: m18
+            center: [0, thigh_y, 0]
+            z: [0, 1, 0]
+            sign: -1
+            range: [-148.97, 148.97]
+            init: -46
+            link:
+              name: thigh
+              mass: 0.075
+              shape: {type: ball_rod}
+              children:
+                - name: calf_joint
+                  motor: m26
+                  center: [0, 0, calf_z]
+                  z: [0, 1, 0]
+                  sign: -1
+                  range: [-148.97, 148.97]
+                  init: 92
+                  link:
+                    name: calf
+                    mass: 0.02
+                    shape: {type: ball_rod}
+                    foot: {pos: [calf_foot_x, calf_foot_y, calf_foot_z], r: calf_foot_r}
+base:
+  name: base
+  mass: 5.83
+  shape: {type: auto}
+  children:
+    - {use: leg, prefix: FL_}
+    - {use: leg, prefix: RL_, reflect: [-1, 1, 1], joints: {hip_joint: {sign: -1}}}
+    - {use: leg, prefix: FR_, reflect: [1, -1, 1], joints: {thigh_joint: {sign: 1}, calf_joint: {sign: 1}}}
+    - {use: leg, prefix: RR_, reflect: [-1, -1, 1], joints: {hip_joint: {sign: -1}, thigh_joint: {sign: 1}, calf_joint: {sign: 1}}}

@@ -1,0 +1,29 @@
+# The parametric motor by itself: one RS06 on a stand, with an arm on its output.
+name: motor_demo
+label: Single motor (RS06)
+description: "The parametric motor: three coaxial cylinders, three key points and two interfaces. Change the motor dimensions on the right and the model follows."
+zh:
+  label: 单电机演示（RS06）
+  description: 参数化电机：三个同轴圆柱、三个关键点、两个接口。改右侧电机尺寸可以看到模型跟着变。
+  params: {arm_len: 摆杆长度}
+meta: {kind: demo, order: 90}
+options: {floating: false, base_height: 120, mirror_axes: false}
+params:
+  arm_len: {value: 120, min: 40, max: 300, desc: Length of the swing arm, group: Link}
+motors:
+  rs06: {file: rs06}
+base:
+  name: stand
+  shape: {type: box, size: [120, 120, 60], pos: [0, 0, -30 - rs06_stator_len]}
+  children:
+    - name: motor
+      motor: rs06
+      pos: [0, 0, 0]
+      z: [0, 0, 1]
+      x: [1, 0, 0]
+      range: [-180, 180]
+      link:
+        name: arm
+        shapes:
+          - {type: capsule, p0: [0, 0, 6], p1: [arm_len, 0, 6], r: 6}
+          - {type: sphere, pos: [arm_len, 0, 6], r: 10}

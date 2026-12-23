@@ -1,0 +1,126 @@
+# Written by "bones import" from MuJoCo Menagerie boston_dynamics_spot. You can edit the parameters; importing again overwrites this file.
+name: spot
+label: Boston Dynamics Spot
+description: "Boston Dynamics Spot. The source model has no torque limits. Hip 45 and knee 115 N·m are from the URDF of the Spot SDK."
+zh:
+  description: 波士顿动力 Spot。原模型不带扭矩上限，髋 45、膝 115 N·m 取自 Spot SDK 的 URDF。
+meta:
+  kind: benchmark
+  order: 25
+  source: "MuJoCo Menagerie boston_dynamics_spot"
+  license: "BSD-3-Clause"
+  compare: {mass_src: 50.34, ndof_src: 12, max_joint_err_mm: 0, max_axis_err_deg: 0}
+  # A point on each joint axis and the axis direction at the source model's zero pose (base frame, mm), for checking
+  source_joints:
+    fl_hx: [297.85, 55, 0, 1, 0, 0]
+    fl_hy: [297.85, 165.8, 0, 0, 1, 0]
+    fl_kn: [322.85, 165.8, -320, 0, 1, 0]
+    fr_hx: [297.85, -55, 0, 1, 0, 0]
+    fr_hy: [297.85, -165.8, 0, 0, 1, 0]
+    fr_kn: [322.85, -165.8, -320, 0, 1, 0]
+    hl_hx: [-297.85, 55, 0, 1, 0, 0]
+    hl_hy: [-297.85, 165.8, 0, 0, 1, 0]
+    hl_kn: [-272.85, 165.8, -320, 0, 1, 0]
+    hr_hx: [-297.85, -55, 0, 1, 0, 0]
+    hr_hy: [-297.85, -165.8, 0, 0, 1, 0]
+    hr_kn: [-272.85, -165.8, -320, 0, 1, 0]
+options: {floating: true, mirror_axes: false, rod_diameter: 19.4, ball_scale: 0.9}
+params:
+  hx_x:         {value: 297.85, min: 148.9, max: 476.6, desc: x offset of the hx axis from the base origin, group: Leg}
+  hx_y:         {value: 55, min: 27.5, max: 88, desc: y offset of the hx axis from the base origin, group: Leg}
+  hy_y:         {value: 110.8, min: 55.4, max: 177.3, desc: y offset of the hy axis from the hx axis, group: Leg}
+  kn_x:         {value: 25, min: 12.5, max: 40, desc: x offset of the kn axis from the hy axis, group: Leg}
+  kn_z:         {value: -320, min: -512, max: -160, desc: z offset of the kn axis from the hy axis, group: Leg}
+  lleg_foot_x:  {value: 1.95, min: 1, max: 3.1, desc: x offset of the foot centre from the kn axis, group: Leg}
+  lleg_foot_y:  {value: 1.55, min: 0.8, max: 2.5, desc: y offset of the foot centre from the kn axis, group: Leg}
+  lleg_foot_z:  {value: -372.04, min: -595.3, max: -186, desc: z offset of the foot centre from the kn axis, group: Leg}
+  lleg_foot_r:  {value: 20, min: 10, max: 40, desc: Radius of the foot ball, group: Leg}
+  hx_x2:        {value: -297.85, min: -476.6, max: -148.9, desc: x offset of the hx axis from the base origin, group: Leg}
+  hx_y2:        {value: 55, min: 27.5, max: 88, desc: y offset of the hx axis from the base origin, group: Leg}
+  hy_y2:        {value: 110.8, min: 55.4, max: 177.3, desc: y offset of the hy axis from the hx axis, group: Leg}
+  kn_x2:        {value: 25, min: 12.5, max: 40, desc: x offset of the kn axis from the hy axis, group: Leg}
+  kn_z2:        {value: -320, min: -512, max: -160, desc: z offset of the kn axis from the hy axis, group: Leg}
+  lleg_foot_x2: {value: 1.95, min: 1, max: 3.1, desc: x offset of the foot centre from the kn axis, group: Leg}
+  lleg_foot_y2: {value: 1.55, min: 0.8, max: 2.5, desc: y offset of the foot centre from the kn axis, group: Leg}
+  lleg_foot_z2: {value: -372.04, min: -595.3, max: -186, desc: z offset of the foot centre from the kn axis, group: Leg}
+  lleg_foot_r2: {value: 20, min: 10, max: 40, desc: Radius of the foot ball, group: Leg}
+motors:
+  m45: {generic: {tau_peak: 45}}   # 8 joints
+  m115: {generic: {tau_peak: 115}}   # 4 joints
+templates:
+  leg:
+      name: hx
+      motor: m45
+      center: [hx_x, hx_y, 0]
+      z: [1, 0, 0]
+      range: [-45, 45]
+      link:
+        name: hip
+        mass: 0.856
+        shape: {type: ball_rod}
+        children:
+          - name: hy
+            motor: m45
+            center: [0, hy_y, 0]
+            z: [0, 1, 0]
+            range: [-51.5, 131.5]
+            init: 59.59
+            link:
+              name: uleg
+              mass: 0.872
+              shape: {type: ball_rod}
+              children:
+                - name: kn
+                  motor: m115
+                  center: [kn_x, 0, kn_z]
+                  z: [0, 1, 0]
+                  range: [-160.02, -14.58]
+                  init: -103.13
+                  link:
+                    name: lleg
+                    mass: 0.156
+                    shape: {type: ball_rod}
+                    foot: {pos: [lleg_foot_x, lleg_foot_y, lleg_foot_z], r: lleg_foot_r}
+  leg2:
+      name: hx
+      motor: m45
+      center: [hx_x2, hx_y2, 0]
+      z: [-1, 0, 0]
+      sign: -1
+      range: [-45, 45]
+      link:
+        name: hip
+        mass: 0.856
+        shape: {type: ball_rod}
+        children:
+          - name: hy
+            motor: m45
+            center: [0, hy_y2, 0]
+            z: [0, 1, 0]
+            range: [-51.5, 131.5]
+            init: 59.59
+            link:
+              name: uleg
+              mass: 0.872
+              shape: {type: ball_rod}
+              children:
+                - name: kn
+                  motor: m115
+                  center: [kn_x2, 0, kn_z2]
+                  z: [0, 1, 0]
+                  range: [-160.02, -14.16]
+                  init: -103.13
+                  link:
+                    name: lleg
+                    mass: 0.156
+                    shape: {type: ball_rod}
+                    foot: {pos: [lleg_foot_x2, lleg_foot_y2, lleg_foot_z2], r: lleg_foot_r2}
+base:
+  name: body
+  mass: 29.893
+  shape: {type: auto}
+  children:
+    - {use: leg, prefix: fl_}
+    - {use: leg, prefix: fr_, reflect: [1, -1, 1], joints: {hy: {sign: -1, range: [-51.5, 128.55]}, kn: {sign: -1, range: [-160.02, -14.65]}}}
+    - {use: leg2, prefix: hl_}
+    - {use: leg2, prefix: hr_, reflect: [1, -1, 1], joints: {hy: {sign: -1}, kn: {sign: -1, range: [-160.02, -14.23]}}}

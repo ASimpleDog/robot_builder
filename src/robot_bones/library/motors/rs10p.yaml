@@ -1,0 +1,29 @@
+# RobStride 10P as three coaxial cylinders (mm) plus properties.
+name: rs10p
+label: RobStride 10P
+vendor: RobStride
+geometry:
+  d_body: 57
+  h_body: 39.8
+  d_back: 45.3
+  h_back: 19.3
+  d_flange: 24
+  h_flange: 1.5
+properties:
+  mass: 0.46            # kg
+  tau_peak: 42         # N·m
+  tau_rated: 14        # N·m
+  gear_ratio: 25
+  speed_noload: 125    # rpm at 48 V
+  rotor_inertia: 1.79e-05 # kg m^2
+  damping: 0.0583          # N m s/rad
+  frictionloss: 0.175     # N m
+  rotor_mass_frac: 0.1
+catalog:
+  voltage: 48            # V, rated
+  voltage_min: 15
+  voltage_max: 60
+  current_rated: 5.3    # A, phase peak
+  current_peak: 19     # A, phase peak
+  poles: 28
+  encoders: 2

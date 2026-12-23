@@ -1,0 +1,31 @@
+# RobStride RS01 as three coaxial cylinders (mm) plus properties.
+name: rs01
+label: RobStride RS01
+vendor: RobStride
+geometry:
+  d_body: 78.5
+  h_body: 26.9
+  d_back: 62.4
+  h_back: 13.1
+  d_flange: 33
+  h_flange: 1.5
+properties:
+  mass: 0.38            # kg
+  tau_peak: 17         # N·m
+  tau_rated: 6        # N·m
+  gear_ratio: 7.75
+  speed_noload: 315    # rpm at 36 V
+  rotor_inertia: 6.46e-05 # kg m^2
+  damping: 0.0236          # N m s/rad
+  frictionloss: 0.0708     # N m
+  rotor_mass_frac: 0.1
+catalog:
+  voltage: 36            # V, rated
+  voltage_min: 24
+  voltage_max: 50
+  kt: 1.22               # N·m/Arms
+  current_rated: 7    # A, phase peak
+  current_peak: 23     # A, phase peak
+  poles: 28
+  encoders: 1
+  protection: IP52

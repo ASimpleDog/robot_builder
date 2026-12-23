@@ -1,0 +1,32 @@
+# RobStride RS06 as three coaxial cylinders (mm) plus properties.
+# Frame: origin = centre of the mounting face (output side, bolts to the fixed part),
+# +z = rotation axis towards the output, +x = cable outlet.
+name: rs06
+label: RobStride RS06
+vendor: RobStride
+geometry:
+  d_body: 88.0      # body diameter
+  h_body: 33.0      # body height: mounting face to the foot of the back bump
+  d_back: 70.0      # back bump diameter
+  h_back: 16.0      # back bump height
+  d_flange: 37.0    # output flange diameter (the 37 mm spigot)
+  h_flange: 1.5     # how far the flange face stands above the mounting face
+properties:
+  mass: 0.621            # kg
+  tau_peak: 36.0         # N·m
+  tau_rated: 11.0        # N·m
+  gear_ratio: 9.0
+  speed_noload: 480.0    # rpm at 48 V
+  rotor_inertia: 1.02e-4 # kg m^2, J = 27.2 r^4
+  damping: 0.05          # N m s/rad
+  frictionloss: 0.15     # N m
+  rotor_mass_frac: 0.1
+catalog:
+  voltage: 48            # V, rated
+  voltage_min: 15
+  voltage_max: 60
+  kt: 1.09               # N·m/Arms
+  current_rated: 14.3    # A, phase peak
+  current_peak: 57.0     # A, phase peak
+  poles: 28
+  encoders: 2
