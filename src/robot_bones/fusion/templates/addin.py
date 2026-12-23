@@ -269,7 +269,7 @@ COMMANDS = (
         "Build robot from YAML",
         "Builds a robot in a new design from its robot file: motors, links, joints, user parameters and a "
         "configuration table.",
-        "build",
+        "robot",
         _BuildCreated,
     ),
     (

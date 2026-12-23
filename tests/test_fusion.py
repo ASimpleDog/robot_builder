@@ -257,7 +257,7 @@ def test_plan_only_and_the_addin_folder(tmp_path, capsys):
     assert manifest["type"] == "addin" and manifest["id"] and manifest["runOnStartup"] is True
     config = json.loads((folder / "config.json").read_text(encoding="utf-8"))
     assert config["python"] == "/opt/python" and "bent" in config["link_styles"]
-    for icons in ("build", "export", "browse"):
+    for icons in ("robot", "export", "browse"):
         assert {p.name for p in (folder / "resources" / icons).iterdir()} >= {"16x16.png", "32x32.png", "64x64.png"}
     builder = Path(write_fusion_addin.__code__.co_filename).with_name("builder.py")
     assert (folder / "builder.py").read_bytes() == builder.read_bytes()
