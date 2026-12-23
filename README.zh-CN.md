@@ -64,7 +64,7 @@ uv run bones serve --open
 
 | 名字 | 机器人 | 关节数 | 质量 |
 | --- | --- | --- | --- |
-| `motor_demo` | 一台 RS06 电机带一根摆臂 | 1 | 1.25 kg |
+| `motor_demo` | 一台 RS06 电机带一根摆臂 | 1 | 1.21 kg |
 | `asimpledog` | ASimpleDog | 16 | 15.70 kg |
 | `go2`、`b2` | Unitree Go2 和 B2 | 12 | 15.21 kg、83.50 kg |
 | `anymal_b`、`anymal_c` | ANYbotics ANYmal B 和 C | 12 | 33.33 kg、44.97 kg |

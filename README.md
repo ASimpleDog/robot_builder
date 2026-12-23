@@ -64,7 +64,7 @@ uv run bones serve --open
 
 | Name | Robot | Joints | Mass |
 | --- | --- | --- | --- |
-| `motor_demo` | One RS06 motor with an arm | 1 | 1.25 kg |
+| `motor_demo` | One RS06 motor with an arm | 1 | 1.21 kg |
 | `asimpledog` | ASimpleDog | 16 | 15.70 kg |
 | `go2`, `b2` | Unitree Go2 and B2 | 12 | 15.21 kg, 83.50 kg |
 | `anymal_b`, `anymal_c` | ANYbotics ANYmal B and C | 12 | 33.33 kg, 44.97 kg |
