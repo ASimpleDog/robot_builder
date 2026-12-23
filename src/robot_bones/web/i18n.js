@@ -176,6 +176,7 @@ export const EN = {
   "正在加载 MuJoCo": "Loading MuJoCo",
   "结束仿真": "Stop simulation",
   "运行物理仿真": "Run physics",
+  "说明": "Explanation",
   "仿真 {} s，实时率 {}×": "Simulated {0} s, real-time factor {1}×",
   "机器人倒了，点「重置」重新开始": "The robot fell. Press Reset to start again.",
   "正在加载 MuJoCo 并编译模型": "Loading MuJoCo and compiling the model",

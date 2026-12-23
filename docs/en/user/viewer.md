@@ -23,9 +23,9 @@ The robot files are in English. A robot file can give Chinese texts in a `zh` bl
 | Part | Content |
 | --- | --- |
 | Top bar | The three views, the tour, the link to the [motor library](#motor-library), the **Export** menu, **Open in MuJoCo Studio** and the language button. |
-| Robot list (left) | One card for each robot, with a picture, the number of degrees of freedom and the mass. A robot that has a skin is shown in its skin. The arrow at the top folds the list to a strip of pictures and unfolds it. The list starts folded. |
+| Robot list (left) | One card for each robot, with a picture and the name. A robot that has a skin is shown in its skin. The arrow at the top folds the list to a strip of pictures and unfolds it. The list starts folded. |
 | 3D view (middle) | Drag to turn, scroll to zoom. Select a motor to see its three key points. The box at the lower left shows mass, degrees of freedom, base height and the number of motors. |
-| Panel (right) | The settings of the current view. The arrow at the top folds the panel. |
+| Panel (right) | The settings of the current view. The arrow at the top folds the panel. A round **?** opens the explanation of the setting above it. |
 
 ## Views
 

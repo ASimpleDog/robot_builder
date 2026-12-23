@@ -22,6 +22,17 @@ function h(tag, attrs = {}, ...kids) {
   return el;
 }
 
+// An explanation that stays folded behind a question mark until the reader opens it. An open one stays open
+// when the panel is drawn again.
+const openHints = new Set();
+function hint(...kids) {
+  const body = h('div', { class: 'hint-body' }, ...kids);
+  const key = body.textContent;
+  const d = h('details', { class: 'hint', open: openHints.has(key) }, h('summary', { title: tr('说明'), 'aria-label': tr('说明') }, '?'), body);
+  d.addEventListener('toggle', () => { if (d.open) openHints.add(key); else openHints.delete(key); });
+  return d;
+}
+
 const GEOM_LABEL = {
   d_body: tr('壳体直径'), h_body: tr('壳体高度'), d_back: tr('背部凸起直径'), h_back: tr('背部凸起高度'),
   d_flange: tr('输出法兰直径'), h_flange: tr('法兰凸出安装面'),
@@ -270,7 +281,7 @@ function renderShelf() {
       const pv = h('img', { class: 'pv', alt: '', src: previews.get(r.name) || BLANK });
       cards.append(h('button', { class: 'card', 'data-robot': r.name, title: tr`${r.label}，${meta}`, 'aria-current': String(r.name === S.name && S.mode !== 'lineup'),
         onclick: () => { if (S.mode !== 'edit') setMode('edit', false); openRobot(r.name); } },
-        pv, h('span', { class: 'nm' }, r.label), h('span', { class: r.error ? 'mt err' : 'mt' }, meta)));
+        pv, h('span', { class: 'nm' }, r.label), r.error ? h('span', { class: 'mt err' }, meta) : null));
     }
     el.append(h('h2', {}, title), cards);
   }
@@ -401,7 +412,7 @@ function compareCard(sc) {
   if (c.ndof_src != null) add(tr('自由度'), String(c.ndof_src), String(sc.info.ndof));
   if (c.max_joint_err_mm != null) add(tr('关节轴位置最大偏差 mm'), '0', c.max_joint_err_mm.toFixed(3));
   return [h('h3', {}, tr('与原模型对比')), h('table', { class: 'kv' }, h('tr', {}, h('th', {}, ''), h('th', {}, tr('原模型')), h('th', {}, tr('参数化'))), ...rows),
-    c.source ? h('div', { class: 'note' }, tr`原模型：${c.source}。尺寸参数取自原模型零位时的关节位置，电机按峰值扭矩定尺寸。`) : null];
+    c.source ? hint(tr`原模型：${c.source}。尺寸参数取自原模型零位时的关节位置，电机按峰值扭矩定尺寸。`) : null];
 }
 
 function motorSvg(m) {
@@ -506,7 +517,7 @@ function keypointCard() {
   host.append(h('h3', {}, h('span', {}, tr`选中的关节 ${S.sel}`), h('button', { onclick: () => { S.sel = null; view.pinned = null; view.highlight(null); renderPanel(); } }, tr('取消选中'))),
     h('table', { class: 'kv' }, h('tr', {}, h('th', {}, tr('关键点，世界坐标 mm')), h('th', {}, 'x'), h('th', {}, 'y'), h('th', {}, 'z')),
       r(tr('输出法兰外侧圆心'), '#e54728', kp.out), r(tr('安装面中心'), '#356ddc', kp.mount), r(tr('背面中心'), '#7e8792', kp.back)),
-    m ? h('div', { class: 'note' }, tr`电机 ${m.label || m.name}，峰值 ${fmt(m.properties.tau_peak)} N·m。坐标原点在机身正下方的地面上。`) : null);
+    m ? hint(tr`电机 ${m.label || m.name}，峰值 ${fmt(m.properties.tau_peak)} N·m。坐标原点在机身正下方的地面上。`) : null);
 }
 
 function tabJoints(sc) {
@@ -519,7 +530,7 @@ function tabJoints(sc) {
   }
   const demoBtn = h('button', { class: 'btn small', 'aria-pressed': String(S.demo), onclick: () => { S.demo = !S.demo; viewer.demo = S.demo; demoBtn.textContent = S.demo ? tr('停止转动') : tr('转动演示'); if (!S.demo) { S.pose = view.pose(); syncJoints(); } } }, S.demo ? tr('停止转动') : tr('转动演示'));
   out.push(h('div', { class: 'inline' }, h('button', { class: 'btn small', onclick: () => { S.pose = {}; S.demo = false; viewer.demo = false; if (sim) sim.user.set(sim.home); else view.home(); renderPanel(); } }, tr('回到初始位姿')), sim ? null : demoBtn));
-  if (sim) out.push(h('div', { class: 'note' }, tr('仿真运行中：滑块给的是位置伺服的目标角，机器人按物理去跟。')));
+  if (sim) out.push(hint(tr('仿真运行中：滑块给的是位置伺服的目标角，机器人按物理去跟。')));
   const card = h('div');
   refs.joints.__card = card;
   out.push(card);
@@ -563,7 +574,7 @@ function tabDisplay(sc) {
     r.addEventListener('input', () => set(+r.value));
     out.push(h('h3', {}, tr('厂商外观')), h('div', { class: 'row' }, h('div', { class: 'hd' }, h('label', {}, tr('参数化基本体')), h('span', {}, tr('厂商外观'))), r),
       h('div', { class: 'inline' }, h('button', { class: 'btn small', onclick: () => set(0) }, tr('基本体')), h('button', { class: 'btn small', onclick: () => set(0.5) }, tr('叠加')), h('button', { class: 'btn small', onclick: () => set(1) }, tr('外观'))),
-      h('div', { class: 'note' }, tr('外观网格固定在各连杆坐标系上，所以只有参数等于原机器人的尺寸时才对得上。')));
+      hint(tr('外观网格固定在各连杆坐标系上，所以只有参数等于原机器人的尺寸时才对得上。')));
   }
   const tsel = h('select', { 'aria-label': tr('地形'), onchange: () => { S.terrain.type = tsel.value; loadTerrain(); } }, ...TERRAINS.map(([v, t]) => h('option', { value: v, selected: v === S.terrain.type }, t)));
   const diff = row({ label: tr('难度'), value: S.terrain.difficulty, min: 0, max: 1, step: 0.05, onInput: (v) => { S.terrain.difficulty = v; loadTerrain(); }, disabled: !!ST });
@@ -797,7 +808,7 @@ function recPanel() {
       h('tr', {}, h('th', {}, tr`${(L.rows / L.hz).toFixed(1)} s，${L.rows} 行`), h('th', {}, tr('力矩')), h('th', {}, tr('最大')), h('th', {}, tr('均方根'))),
       ...sum.map((j, i) => h('tr', { title: tr`峰值 ${j.peak} N·m` }, h('td', {}, h('code', {}, j.name)), h('td', { html: spark(L.tau[i], top) }),
         h('td', { class: j.use > 0.98 ? 'sat' : '' }, j.max.toFixed(1)), h('td', {}, j.rms.toFixed(1))))),
-    h('div', { class: 'note' }, tr('力矩单位 N·m。各行曲线用同一个比例，满高是这次记录里最大的力矩。CSV 每秒 100 行：各关节的力矩、角度、角速度，各足端的法向力，机身位置。')));
+    hint(tr('力矩单位 N·m。各行曲线用同一个比例，满高是这次记录里最大的力矩。CSV 每秒 100 行：各关节的力矩、角度、角速度，各足端的法向力，机身位置。')));
   }
   return out;
 }
@@ -852,7 +863,7 @@ function tabSim(sc) {
   }
   out.push(h('h3', {}, tr('伺服与机身')));
   out.push(row({ label: tr('伺服刚度倍数'), value: sim.stiffness, unit: '×', min: 0.5, max: 8, step: 0.5, onInput: (v) => { s.stiffUser = v; sim.setStiffness(v); } }).el,
-    h('div', { class: 'note' }, tr`导出的 MJCF 是 1×。${s.auto ? tr`站立检查选的是 ${s.auto}×，是能把初始位姿保持 2.5 s 的最小倍数。` : ''}`));
+    hint(tr`导出的 MJCF 是 1×。${s.auto ? tr`站立检查选的是 ${s.auto}×，是能把初始位姿保持 2.5 s 的最小倍数。` : ''}`));
   if (sim.free) {
     const pin = h('input', { type: 'checkbox', checked: sim.pinned });
     pin.addEventListener('change', () => { s.pinUser = pin.checked; sim.pinned = pin.checked; resetSim(); });
@@ -874,7 +885,7 @@ function tabSim(sc) {
     refs.sim[`tq${i}`] = { bar, hold, num };
     list.append(h('div', { class: 'tq' }, h('code', {}, a.name), h('div', { class: 'tb', title: tr`峰值 ${a.peak} N·m` }, bar, hold), num));
   });
-  out.push(list, h('div', { class: 'note' }, tr('竖线是最近的最大值。绿色柱从足端向上，长度是该足的法向力。')), ...recPanel());
+  out.push(list, hint(tr('竖线是最近的最大值。绿色柱从足端向上，长度是该足的法向力。')), ...recPanel());
   return out;
 }
 
@@ -927,10 +938,10 @@ function tabLineup() {
   const r = h('input', { type: 'range', min: 0, max: 1, step: 0.01, value: S.lineupMix ?? 1, 'aria-label': tr('外观混合') });
   setFill(r);
   r.addEventListener('input', () => { S.lineupMix = +r.value; setFill(r); for (const v of viewer.views) v.setSkinMix(S.lineupMix); });
-  return [h('div', { class: 'note' }, tr('所有规格按同一比例摆放，矮的在前排。左侧标尺每格 0.1 m。点机器人或下面的行进入编辑。')),
+  return [hint(tr('所有规格按同一比例摆放，矮的在前排。左侧标尺每格 0.1 m。点机器人或下面的行进入编辑。')),
     h('h3', {}, tr('厂商外观')), h('div', { class: 'row' }, h('div', { class: 'hd' }, h('label', {}, tr('参数化基本体')), h('span', {}, tr('厂商外观'))), r),
     h('h3', {}, tr('四足同场小跑')),
-    h('div', { class: 'note' }, tr`${robots.filter(fourFooted).length} 台四足各建一个 MuJoCo 模型，按同一个弗劳德数给速度指令（腿长的走得快），用同一套对角小跑步态。双足、人形和机械臂留在原地。`),
+    hint(tr`${robots.filter(fourFooted).length} 台四足各建一个 MuJoCo 模型，按同一个弗劳德数给速度指令（腿长的走得快），用同一套对角小跑步态。双足、人形和机械臂留在原地。`),
     ...racePanel('lineup', showLineup),
     h('h3', {}, tr('对比')),
     h('table', { class: 'kv' }, h('tr', {}, h('th', {}, tr('机器人')), h('th', {}, tr('自由度')), h('th', {}, tr('质量 kg')), h('th', {}, tr('离地 m'))),
@@ -1164,7 +1175,7 @@ function racePanel(kind, back) {
       ...res.rows.map((r, k) => h('tr', { class: `pick${k === 0 && Number.isFinite(r.cot) ? ' best' : ''}`, onclick: r.pick },
         h('td', {}, lu ? r.name.replace(/^(Unitree|Boston Dynamics|MIT|LimX) /, '') : r.name), h('td', {}, lu ? r.v.toFixed(2) : pr ? r.sway.toFixed(1) : r.mass.toFixed(1)), h('td', {}, r.fell ? tr('摔倒') : r.dist.toFixed(2)),
         h('td', {}, Number.isFinite(r.cot) ? r.cot.toFixed(2) : tr('无')), h('td', {}, `${Math.round(100 * r.use)}%`)))),
-    h('div', { class: 'note' }, tr`运输成本 = 各关节 |力矩 × 角速度| 的积分 ÷（质量 × g × 前进距离），越小越省。力矩占用是每个时刻最吃力的那个关节用掉的峰值力矩比例，对 ${res.T} s 取平均。${lu ? tr('对标机器人的电机按峰值扭矩定尺寸，伺服刚度取各自能站稳并通过一段试跑的最小倍数。这张表比的是机构尺寸和质量分布。点一行进入编辑。') : pr ? tr('晃动是机身偏离水平的角度对时间的平均。步态和增益对每个构型都一样，表里看的是同一套控制器下各构型的差别。点一行用那个构型打开编辑器。') : tr('点一行把那个变体带回编辑器。')}`));
+    hint(tr`运输成本 = 各关节 |力矩 × 角速度| 的积分 ÷（质量 × g × 前进距离），越小越省。力矩占用是每个时刻最吃力的那个关节用掉的峰值力矩比例，对 ${res.T} s 取平均。${lu ? tr('对标机器人的电机按峰值扭矩定尺寸，伺服刚度取各自能站稳并通过一段试跑的最小倍数。这张表比的是机构尺寸和质量分布。点一行进入编辑。') : pr ? tr('晃动是机身偏离水平的角度对时间的平均。步态和增益对每个构型都一样，表里看的是同一套控制器下各构型的差别。点一行用那个构型打开编辑器。') : tr('点一行把那个变体带回编辑器。')}`));
   }
   return out;
 }
@@ -1175,9 +1186,9 @@ function tabVariations(sc) {
   const kind = kinds.some(([k]) => k === S.varKind) ? S.varKind : 'sample';
   if (kinds.length > 1) out.push(h('div', { class: 'inline' }, seg(kinds, kind, (v) => { S.varKind = v; showVariations().catch((e) => toast(e.message, true)); })));
   if (kind === 'presets') {
-    out.push(h('div', { class: 'note' }, tr`${sc.label} 规格里写的 ${sc.presets.length} 个构型预设并排摆放，每个用自己的站立姿态。点构型名用它打开编辑器。`),
+    out.push(hint(tr`${sc.label} 规格里写的 ${sc.presets.length} 个构型预设并排摆放，每个用自己的站立姿态。点构型名用它打开编辑器。`),
       h('h3', {}, tr('同场小跑')),
-      h('div', { class: 'note' }, tr('每个构型各建一个 MuJoCo 模型，用同一套对角小跑步态、同一个速度指令和同一组伺服增益在浏览器里跑。跑完按运输成本排序。')),
+      hint(tr('每个构型各建一个 MuJoCo 模型，用同一套对角小跑步态、同一个速度指令和同一组伺服增益在浏览器里跑。跑完按运输成本排序。')),
       ...racePanel('presets', showPresets));
     return out;
   }
@@ -1185,14 +1196,14 @@ function tabVariations(sc) {
   const n = row({ label: tr('数量'), value: V.n, min: 4, max: 40, step: 1, disabled: !!ST, onInput: (v) => { V.n = v; } });
   const sp = row({ label: tr('变化幅度'), value: V.spread * 100, unit: '%', min: 5, max: 60, step: 1, disabled: !!ST, onInput: (v) => { V.spread = v / 100; } });
   const sd = row({ label: tr('随机种子'), value: V.seed, min: 0, max: 99, step: 1, disabled: !!ST, onInput: (v) => { V.seed = v; } });
-  out.push(h('div', { class: 'note' }, tr`在当前参数附近对每个独立尺寸均匀采样，生成 ${sc?.label || ''} 的一批变体。点某个变体下面的编号，把它的参数带回编辑器。`), n.el, sp.el, sd.el,
+  out.push(hint(tr`在当前参数附近对每个独立尺寸均匀采样，生成 ${sc?.label || ''} 的一批变体。点某个变体下面的编号，把它的参数带回编辑器。`), n.el, sp.el, sd.el,
     h('div', { class: 'inline' }, h('button', { class: 'btn primary', disabled: !!ST, onclick: () => showVariations().catch((e) => toast(e.message, true)) }, tr('重新生成'))));
   const vs = S.variants || [];
   if (ST && !vs.length) out.push(h('div', { class: 'note' }, tr`只读快照里预先生成了 ${S.robots.filter((r) => r.variants).map((r) => r.label).join(tr('、'))} 的变体。${sc?.label || tr('这台机器人')} 的变体在本地运行编辑器后生成。`));
   if (vs.length && sc) {
     out.push(h('h3', {}, tr('同场小跑')));
     if (!fourFooted(sc)) out.push(h('div', { class: 'note' }, tr('这一项只对四足机器人开放：步态生成器按四条腿的对角小跑写的。')));
-    else out.push(h('div', { class: 'note' }, tr('每个变体各建一个 MuJoCo 模型，用同一套对角小跑步态和同一个速度指令在浏览器里跑。跑完按运输成本排序。')), ...racePanel('variations', showVariations));
+    else out.push(hint(tr('每个变体各建一个 MuJoCo 模型，用同一套对角小跑步态和同一个速度指令在浏览器里跑。跑完按运输成本排序。')), ...racePanel('variations', showVariations));
     const names = sc.params.filter((p) => p.independent && vs.some((v) => p.name in v.overrides));
     out.push(h('h3', {}, tr('这批变体的参数范围')), h('table', { class: 'kv' }, h('tr', {}, h('th', {}, tr('参数')), h('th', {}, tr('最小')), h('th', {}, tr('当前')), h('th', {}, tr('最大'))),
       ...names.map((p) => { const xs = vs.map((v) => v.overrides[p.name]).filter((x) => x != null); return h('tr', {}, h('td', {}, p.desc || p.name), h('td', {}, fmt(Math.min(...xs), 1)), h('td', {}, fmt(p.value, 1)), h('td', {}, fmt(Math.max(...xs), 1))); })));
@@ -1399,7 +1410,7 @@ function tabDesignMap(sc) {
   dmRefs = null;
   if (!d?.cells.length) return [h('div', { class: 'note' }, ST ? tr('只读快照里没有这台机器人的设计空间图。') : tr('还没有生成。'))];
   const nx = d.x.values.length, ny = d.y.values.length;
-  out.push(h('div', { class: 'note' }, tr`把两个尺寸各分成 ${nx} 档，其余参数不变，排出 ${nx * ny} 台 ${sc.label}。每台各建一个 MuJoCo 模型，用同一套对角小跑步态、同一个速度指令和同一组伺服增益跑一段，再按结果给格子上色。`));
+  out.push(hint(tr`把两个尺寸各分成 ${nx} 档，其余参数不变，排出 ${nx * ny} 台 ${sc.label}。每台各建一个 MuJoCo 模型，用同一套对角小跑步态、同一个速度指令和同一组伺服增益跑一段，再按结果给格子上色。`));
   const tsel = h('select', { 'aria-label': tr('地形'), disabled: D.busy, onchange: () => { D.terrain = tsel.value; } }, ...DM_TERRAINS.map(([v, t]) => h('option', { value: v, selected: v === D.terrain }, v ? t : tr('平地'))));
   out.push(h('h3', {}, tr('试跑')), h('div', { class: 'inline' }, h('label', {}, tr('地形')), tsel),
     row({ label: tr('指令速度'), value: S.race.v, unit: 'm/s', min: 0.2, max: 1.0, step: 0.05, disabled: D.busy, onInput: (v) => { S.race.v = v; } }).el,
@@ -1427,7 +1438,7 @@ function tabDesignMap(sc) {
     out.push(h('h3', {}, tr('结果')), h('div', { class: 'inline' }, seg(DM_MEASURES.map((x) => [x[0], x[1]]), D.metric, (v) => { D.metric = v; dmPaint(); })),
       h('div', { class: 'dmwrap' }, h('div', { class: 'dmy' }, h('span', {}, tr`${d.y.name}，${d.y.unit}`)), table, h('div', { class: 'dmx' }, tr`${d.x.name}，${d.x.unit}`)),
       legend, read, sum,
-      h('div', { class: 'note' }, tr('格子从浅灰到深灰，越深数值越大；摔倒的格子是灰色斜纹。黑框是当前设计，绿框是这一项最好的一格。这张图回答的是：尺寸变了以后，同一个控制器还能不能用、要花多少力气。')));
+      hint(tr('格子从浅灰到深灰，越深数值越大；摔倒的格子是灰色斜纹。黑框是当前设计，绿框是这一项最好的一格。这张图回答的是：尺寸变了以后，同一个控制器还能不能用、要花多少力气。')));
   }
   const pick = (label, cur, other, set) => { const el = h('select', { 'aria-label': label, disabled: !!ST || D.busy, onchange: () => { set(el.value); again(); } }, ...d.choices.filter((c) => c.name !== other).map((c) => h('option', { value: c.name, selected: c.name === cur }, tr`${dmShort(c)}（${c.name}）`))); return h('div', { class: 'inline' }, h('label', {}, label), el); };
   out.push(h('h3', {}, tr('网格')), pick(tr('横轴'), d.x.name, d.y.name, (v) => { D.px = v; }), pick(tr('纵轴'), d.y.name, d.x.name, (v) => { D.py = v; }),

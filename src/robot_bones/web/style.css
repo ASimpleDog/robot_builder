@@ -122,6 +122,11 @@ button:disabled { opacity: 0.4; cursor: not-allowed; }
 .panel h3 button { border: 0; background: none; color: var(--signal); cursor: pointer; padding: 0; font-size: 11px; }
 .note { padding: 9px 14px; color: var(--muted); font-size: 12px; border-bottom: 1px solid var(--hair); }
 .note code, .row code { font: 11px var(--mono); }
+.hint summary { list-style: none; box-sizing: border-box; width: 16px; height: 16px; margin: 5px 14px; border: 1px solid var(--line); border-radius: 50%; color: var(--muted); font: 700 10px/14px var(--sans, inherit); text-align: center; cursor: pointer; }
+.hint summary::-webkit-details-marker { display: none; }
+.hint[open] summary { background: var(--ink); border-color: var(--ink); color: #fff; }
+.hint-body { padding: 0 14px 9px; color: var(--muted); font-size: 12px; }
+.hint[open] { border-bottom: 1px solid var(--hair); }
 
 .row { padding: 6px 14px 6px; border-bottom: 1px solid var(--hair); }
 .row .hd { display: flex; align-items: baseline; gap: 8px; }
