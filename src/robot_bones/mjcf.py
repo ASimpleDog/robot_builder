@@ -207,15 +207,12 @@ class _Builder:
             from .accessories import add_mount
 
             add_mount(self, body, link, mnt)
-        for j in link.carried:  # the motors bolted to this link; a remote one is whole on it, flange included
-            for p in stator_prims(j) + (rotor_prims(j) if j.remote else []):
+        for j in link.joints:
+            m = j.motor
+            for p in stator_prims(j):
                 self.geom(body, p, j.name, G_MOTOR)
             self.site(body, f"{j.name}_mount", j.p_mount, [0.16, 0.47, 0.95, 1], 0.005)
             self.site(body, f"{j.name}_back", j.p_back, [0.55, 0.57, 0.62, 1])
-            if j.remote:
-                self.site(body, f"{j.name}_out", j.p_out, [0.95, 0.26, 0.21, 1])
-        for j in link.joints:
-            m = j.motor
             quat = [1, 0, 0, 0]
             if j.locked is not None:
                 quat = axisangle_quat(j.axis, j.locked)
@@ -245,11 +242,9 @@ class _Builder:
                 if j.range is not None:
                     a.ctrllimited = True
                     a.ctrlrange = [math.radians(j.range[0]), math.radians(j.range[1])]
-            if not j.remote:
-                for p in rotor_prims(j):
-                    self.geom(child, p, j.name, G_MOTOR, ground=j.child.foot is None)
-                out = j.face_in_child - j.z * m.geometry["h_adapter"]
-                self.site(child, f"{j.name}_out", out, [0.95, 0.26, 0.21, 1])
+            for p in rotor_prims(j):
+                self.geom(child, p, j.name, G_MOTOR, ground=j.child.foot is None)
+            self.site(child, f"{j.name}_out", j.face_in_child - j.z * m.geometry["h_adapter"], [0.95, 0.26, 0.21, 1])
             self.link(child, j.child)
 
     def s_skin_geom(self, body, link, sk):

@@ -137,9 +137,6 @@ class Joint:
     frame: str = "out"  # where the child link frame sits: "out" (output face) or "center" (motor centre)
     origin: np.ndarray | None = None  # the joint point: origin of the child link frame, in the parent link frame
     shift: float = 0.0  # mm the motor is slid along its axis away from the place ``frame`` gives it
-    carrier: Link = None  # the link the motor is bolted to: the parent, or for a remote motor a link above the joint
-    remote: bool = False  # the motor is not on the joint and drives it through a rod or a belt
-    pivot_z: np.ndarray | None = None  # unit axis of the joint of a remote motor, in the parent link frame
 
     @property
     def y(self):
@@ -171,15 +168,13 @@ class Joint:
 
     @property
     def face_in_child(self):
-        """The output face seen from the child link frame: zero when the frame sits on the face, and zero for a
-        remote motor, whose face is on the link that carries it."""
-        if self.remote:
-            return np.zeros(3)
+        """The output face seen from the child link frame (zero when the frame sits on the face and the motor is
+        not slid along its axis)."""
         return self.p_face - self.p_link
 
     @property
     def axis(self):
-        return self.sign * (self.pivot_z if self.remote else self.z)
+        return self.sign * self.z
 
 
 @dataclass
@@ -192,7 +187,6 @@ class Link:
     mass: float | None = None  # structural mass override, kg
     com: np.ndarray | None = None  # where that structural mass is centred, mm, link frame; None: where its shapes are
     mounts: list = field(default_factory=list)  # accessories (phone, ...)
-    carried: list = field(default_factory=list)  # joints whose motor is bolted to this link
     semantic: str = ""
     prims: list = field(default_factory=list)  # filled by shapes.resolve_shapes
     mass_prims: list = field(default_factory=list)  # the spec's own shapes; they carry the mass
@@ -468,38 +462,17 @@ class _Expander:
         if frame not in ("out", "center"):
             raise SpecError(f"joint '{jname}': frame must be 'out' or 'center'")
         half = (motor.out_offset - motor.stator_len) / 2.0  # from the mounting face to the motor centre, along z
-        carrier, pivot_z, shift = parent, None, 0.0
-        remote = d.get("motor_at") is not None
-        if remote:
-            # The motor sits elsewhere and drives the joint through a rod or a belt. ``center``, ``pos`` and ``out``
-            # all name the joint point; ``motor_at`` is the motor centre in the frame of the link that carries it.
-            if d.get("motor_shift") is not None:
-                raise SpecError(f"joint '{jname}': give motor_at or motor_shift, not both")
-            key = next((k for k in ("center", "pos", "out") if k in d), "pos")
-            origin = S * np.array(self._vec(d.get(key, [0, 0, 0]), env, f"{jname}.{key}")) + offset
-            frame, pivot_z = "center", z
-            if d.get("motor_on") is not None:
-                carrier = self._above(parent, env, prefix, str(d["motor_on"]), jname)
-            if d.get("motor_z") is not None:
-                z = _unit(S * np.array(self._vec(d["motor_z"], env, f"{jname}.motor_z")), f"{jname}.motor_z")
-            mx = d.get("motor_x", d.get("x"))
-            x = _perp_x(z, S * np.array(self._vec(mx, env, f"{jname}.motor_x")) if mx is not None else None)
-            p_mount = S * np.array(self._vec(d["motor_at"], env, f"{jname}.motor_at")) - z * half
+        if "out" in d:
+            p_mount = S * np.array(self._vec(d["out"], env, f"{jname}.out")) - z * motor.geometry["h_flange"]
+        elif "center" in d:
+            p_mount = S * np.array(self._vec(d["center"], env, f"{jname}.center")) - z * half
         else:
-            for k in ("motor_on", "motor_z", "motor_x"):
-                if d.get(k) is not None:
-                    raise SpecError(f"joint '{jname}': {k} needs motor_at")
-            if "out" in d:
-                p_mount = S * np.array(self._vec(d["out"], env, f"{jname}.out")) - z * motor.geometry["h_flange"]
-            elif "center" in d:
-                p_mount = S * np.array(self._vec(d["center"], env, f"{jname}.center")) - z * half
-            else:
-                p_mount = S * np.array(self._vec(d.get("pos", [0, 0, 0]), env, f"{jname}.pos"))
-            p_mount = p_mount + offset
-            # the joint point stays where it is; only the motor slides along its axis
-            origin = p_mount + z * (half if frame == "center" else motor.out_offset)
-            shift = self._num(d.get("motor_shift", 0), env, f"{jname}.motor_shift")
-            p_mount = p_mount + z * shift
+            p_mount = S * np.array(self._vec(d.get("pos", [0, 0, 0]), env, f"{jname}.pos"))
+        p_mount = p_mount + offset
+        # the joint point stays where it is; only the motor slides along its axis
+        origin = p_mount + z * (half if frame == "center" else motor.out_offset)
+        shift = self._num(d.get("motor_shift", 0), env, f"{jname}.motor_shift")
+        p_mount = p_mount + z * shift
         sign = float(d.get("sign", 1))
         if self.options["mirror_axes"]:
             sign *= float(np.prod(S))
@@ -524,25 +497,9 @@ class _Expander:
             frame=frame,
             origin=origin,
             shift=shift,
-            carrier=carrier,
-            remote=remote,
-            pivot_z=pivot_z,
         )
-        carrier.carried.append(J)
         J.child = self.link(d.get("link") or {"name": d.get("name", "joint") + "_link"}, env, S, prefix, driven_by=J)
         return J
-
-    def _above(self, link, env, prefix, name, jname) -> Link:
-        """The link called ``name`` on the way from ``link`` up to the base (``motor_on`` of a remote motor)."""
-        want = {name, self._final(env, prefix, name)}
-        cur = link
-        while cur is not None:
-            if cur.name in want:
-                return cur
-            cur = cur.driven_by.parent if cur.driven_by is not None else None
-        raise SpecError(
-            f"joint '{jname}': motor_on names '{name}', which is not a link between this joint and the base"
-        )
 
     def _shape(self, s, env, S, owner):
         s = dict(s)

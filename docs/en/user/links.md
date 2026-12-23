@@ -32,7 +32,7 @@ The option `link_style` selects how links are drawn.
 
 | Style | Drawing |
 | --- | --- |
-| `bone` | A clear ball around the driving motor, and a white rod from the centre of the output face to the centre of each carried motor's mounting face or to the foot. For a motor with `motor_shift`, the rod ends where the face is without the shift, and a stub along the axis reaches the motor. A link whose motor sits on another link starts at a green ball on the pin, and a thin dark rod runs from that motor to the joint. This is the default. |
+| `bone` | A clear ball around the driving motor, and a white rod from the centre of the output face to the centre of each carried motor's mounting face or to the foot. For a motor with `motor_shift`, the rod ends where the face is without the shift, and a stub along the axis reaches the motor. This is the default. |
 | `bent` | A thin pad on the output face, a pad on the next mounting face and a rod with rounded corners between them. The rod is L-shaped where the two faces meet at an angle, and Z-shaped where they are parallel. It follows the centre line of the L-shaped plate. |
 | `collar` | A disc on the output face, a ring around each carried motor and rods between them. |
 | `mannequin` | Ball joints and spindle-shaped segments. |

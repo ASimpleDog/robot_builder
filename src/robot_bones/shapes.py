@@ -165,13 +165,12 @@ def stator_prims(j) -> list:
 
 
 def rotor_prims(j) -> list:
-    """Output flange, optional adapter disc and rotation marker, in the child link frame (for a remote motor: in the
-    frame of the link that carries it)."""
+    """Output flange, optional adapter disc and rotation marker, in the child link frame."""
     g, m = j.motor.geometry, j.motor
     z, x, y = j.z, j.x, j.y
     R = np.column_stack([x, y, z])
     mass_r = m.properties["mass"] * m.properties["rotor_mass_frac"]
-    o = j.p_face if j.remote else j.face_in_child  # a remote motor is whole on the link that carries it
+    o = j.face_in_child
     out = []
     c = cylinder(o - z * m.out_offset, o - z * g["h_adapter"], g["d_flange"] / 2, "flange", "flange")
     c["mass"] = mass_r
@@ -203,8 +202,6 @@ def _drive_frame(link):
     j = link.driven_by
     if j is None:
         return None
-    if j.remote:  # a pin at the link's origin; the motor is on another link
-        return j.pivot_z, np.zeros(3), np.zeros(3), j.motor.envelope_radius, j.motor.out_diameter / 2.0
     z = j.z
     face = j.face_in_child
     centre = face - z * (j.motor.total_len / 2.0)
@@ -244,14 +241,13 @@ def _l_plate(a0, nA, padA, b0, nB, padB, t, tag):
 def _auto_box(link, margin=6.0):
     """Axis-aligned box around the stators of the motors mounted on this link."""
     pts = []
-    for j in link.carried:
+    for j in link.joints:
         r = j.motor.geometry["d_body"] / 2.0
         for p in (j.p_mount, j.p_back):
             for a in (j.x, j.y):
                 pts += [p + a * r, p - a * r]
-    pts += [j.p_link for j in link.joints if j.remote]  # joints driven from elsewhere: the pin is inside the box
     if link.com is not None:
-        pts.append(link.com)  # and so is the point the link's own mass is centred on
+        pts.append(link.com)  # the point the link's own mass is centred on is inside the box
     if link.foot:
         pts.append(link.foot["pos"])
     if not pts:
@@ -259,9 +255,7 @@ def _auto_box(link, margin=6.0):
     pts = np.array(pts)
     lo, hi = pts.min(0) - margin, pts.max(0) + margin
     # keep each mounting face flush with the box where the motor axis is a box axis
-    for j in link.carried:
-        if j.remote:
-            continue
+    for j in link.joints:
         k = int(np.argmax(np.abs(j.z)))
         if abs(j.z[k]) > 0.99:
             if j.z[k] > 0:
@@ -440,42 +434,6 @@ def _trim_end(pts, origin, axis, radius, half):
     return pts
 
 
-PIN_RATIO = 1.7  # radius of the ball on a joint that is driven from elsewhere, in rod radii
-
-
-def _exit_point(link, j):
-    """Where the chain from ``link`` to joint ``j`` leaves ``link``, in the frame of ``link``: the joint point of
-    ``j`` if ``link`` is its parent, else the joint point of the joint of ``link`` that leads to ``j``."""
-    cur = j
-    while cur.parent is not link:
-        cur = cur.parent.driven_by
-    return cur.p_link
-
-
-def _remote_parts(link, r, ball_scale) -> list:
-    """What is drawn for the remote motors bolted to ``link``: a glass ball around each (if ``ball_scale`` is not
-    zero) and a thin rod from the rim of its output flange to the joint it drives, or to where the chain to that
-    joint leaves this link. The rod stands for the linkage or belt; it runs beside the link's own rod."""
-    out = []
-    for j in link.carried:
-        if not j.remote:
-            continue
-        if ball_scale:
-            out.append(sphere(j.p_center, j.motor.envelope_radius * ball_scale, "ball", f"ball_{j.name}"))
-        end = np.asarray(_exit_point(link, j), float)
-        u = end - j.p_face
-        n = float(np.linalg.norm(u))
-        if n < 1e-6:
-            continue
-        w = np.cross(j.z, u / n)  # crank direction: across the motor axis and across the rod
-        if np.linalg.norm(w) < 0.2:
-            w = j.x
-        w = w / np.linalg.norm(w) * (0.5 * j.motor.out_diameter + 1.5 * r)
-        out.append(capsule(j.p_face + w, end + w, max(1.5, 0.3 * r), "line", f"drive_{j.name}"))
-        out.append(capsule(end, end + w, max(1.5, 0.3 * r), "line", f"drive_{j.name}_arm"))
-    return out
-
-
 def _styled(link, drive, style, opts, sd) -> list:
     """Schematic link between its driving motor and the motors (or foot) it carries.
 
@@ -495,27 +453,25 @@ def _styled(link, drive, style, opts, sd) -> list:
     z, a0, centre, renv, pad_out = drive
     ra = float(sd.get("r_a", renv * float(opts["ball_scale"])))
     j0 = link.driven_by
-    direct = [(i, j) for i, j in enumerate(link.joints) if not j.remote]  # motors that sit on their joint
-    pins = [(j.p_link, str(i), j.pivot_z) for i, j in enumerate(link.joints) if j.remote]  # joints driven from afar
-    ends = [(j.p_center, j.motor.envelope_radius * float(opts["ball_scale"]), str(i)) for i, j in direct]
-    ends += [(p, 0.0, "foot") for p, _tag, _z in pins]
+    ends = [
+        (j.p_center, j.motor.envelope_radius * float(opts["ball_scale"]), str(i)) for i, j in enumerate(link.joints)
+    ]
     if link.foot is not None:
         ends.append((np.asarray(link.foot["pos"], float), float(link.foot["r"]), "foot"))
     out = []
     # A link joins the output flange of the motor that drives it to the mounting face of each motor it carries.
     # A motor that was slid along its axis keeps the rod where it was: a stub along the axis reaches the face.
     start, stubs = a0, []
-    if not j0.remote and abs(j0.shift) > 1e-6:
+    if abs(j0.shift) > 1e-6:
         start = a0 - z * j0.shift
         stubs.append((a0, start, "drive"))
     joins = []
-    for i, j in direct:
+    for i, j in enumerate(link.joints):
         if abs(j.shift) > 1e-6:
             joins.append((j.p_mount - j.z * j.shift, str(i), j.z))
             stubs.append((joins[-1][0], j.p_mount, str(i)))
         else:
             joins.append((j.p_mount, str(i), j.z))
-    joins += pins
     if link.foot is not None:
         joins.append((np.asarray(link.foot["pos"], float), "foot", None))
     if style == "line":
@@ -524,30 +480,20 @@ def _styled(link, drive, style, opts, sd) -> list:
         for p, tag, zb in joins:
             out += _rod(start, p, r, "line", f"line_{tag}", sd, [z, zb])
         out += [capsule(p, q, r, "line", f"line_stub_{tag}") for p, q, tag in stubs]
-        return out + _remote_parts(link, r, 0.0)
+        return out
     if style == "bone":
         r = float(opts["bone_ratio"]) * ra
-        if j0.remote:  # the joint is a pin; its motor is drawn on the link that carries it
-            out.append(sphere(a0, PIN_RATIO * r, "joint", "pin"))
-        else:
-            out.append(sphere(centre, ra, "ball", "joint"))
+        out.append(sphere(centre, ra, "ball", "joint"))
         for p, tag, zb in joins:
             out += _rod(start, p, r, "limb", f"limb_{tag}", sd, [z, zb])
         out += [capsule(p, q, r, "limb", f"limb_stub_{tag}") for p, q, tag in stubs]
-        return out + _remote_parts(link, r, float(opts["ball_scale"]))
-    if j0.remote:  # the other styles are drawn around the driving motor: here there is a pin and rods
-        r = float(opts["bone_ratio"]) * 0.8 * ra
-        out.append(sphere(a0, PIN_RATIO * r, "joint", "pin"))
-        out += [capsule(a0, p, r, "limb", f"limb_{tag}") for p, tag, _z in joins]
-        return out + _remote_parts(link, r, 0.0)
+        return out
     if style == "bent":
         r = 0.55 * float(opts["bone_ratio"]) * ra
         tp = 0.7 * r  # pads: thin discs on the two faces the link bolts to
         start = a0 + z * r  # the rod lies on the flange face
         out.append(cylinder(a0, a0 + z * tp, max(1.2 * pad_out, 0.55 * renv), "joint", "pad_drive"))
-        out += [capsule(start, p, r, "limb", f"limb_pin_{tag}") for p, tag, _z in pins]
-        out += _remote_parts(link, r, 0.0)
-        for i, j in direct:
+        for i, j in enumerate(link.joints):
             r_pad = j.motor.geometry["d_body"] / 2.0
             out.append(cylinder(j.p_mount, j.p_mount + j.z * (0.8 * tp), r_pad, "joint", f"pad_{i}"))
             end = j.p_mount + j.z * r
@@ -567,9 +513,7 @@ def _styled(link, drive, style, opts, sd) -> list:
         hub = a0 + z * (th / 2.0)
         r_rod = float(opts["bone_ratio"]) * 0.8 * ra
         out.append(cylinder(a0, a0 + z * th, max(1.2 * pad_out, 0.55 * renv), "joint", "hub"))
-        out += [capsule(hub, p, r_rod, "limb", f"limb_pin_{tag}") for p, tag, _z in pins]
-        out += _remote_parts(link, r_rod, 0.0)
-        for i, j in direct:
+        for i, j in enumerate(link.joints):
             g = j.motor.geometry
             c0, c1 = j.p_mount - j.z * (0.22 * g["h_body"]), j.p_mount - j.z * (0.78 * g["h_body"])
             out.append(cylinder(c0, c1, g["d_body"] / 2.0 * 1.12, "joint", f"collar_{i}"))
@@ -635,14 +579,11 @@ def resolve_link_shapes(link, opts) -> list:
                 continue
             # a root link drawn as balls and rods: hub at the centroid of its motors
             # (or where the link says its own mass is centred: a trunk whose mass sits above its hips reaches there)
-            cs = [j.p_center for j in link.carried] + [j.p_link for j in link.joints if j.remote] or [np.zeros(3)]
+            cs = [j.p_center for j in link.joints] or [np.zeros(3)]
             hub = np.mean(cs, axis=0) if link.com is None else link.com
-            for i, j in enumerate(link.carried):
+            for i, j in enumerate(link.joints):
                 prims.append(sphere(j.p_center, sd.get("r_b", j.motor.envelope_radius * scale), "ball", f"ball_{i}"))
                 prims.append(capsule(hub, j.p_center, sd.get("d_rod", d_rod) / 2, "rod", f"rod_{i}"))
-            for i, j in enumerate(link.joints):
-                if j.remote:
-                    prims.append(capsule(hub, j.p_link, sd.get("d_rod", d_rod) / 2, "rod", f"rod_pin_{i}"))
             continue
         z, a0, centre, renv, pad_out = drive
         tt = float(sd.get("thickness", t))
@@ -651,19 +592,11 @@ def resolve_link_shapes(link, opts) -> list:
         used_ball = False
         j0 = link.driven_by
         motor_c = centre
-        if not j0.remote and abs(j0.shift) > 1e-6:
+        if abs(j0.shift) > 1e-6:
             # the motor was slid along its axis: the rods start where its centre would be, a stub reaches the motor
             prims.append(capsule(centre, centre - z * j0.shift, rr, "rod", "rod_stub"))
             centre = centre - z * j0.shift
-        for j in link.carried:  # a remote motor hangs on a rod of its own, which is drawn and weighs nothing
-            if j.remote:
-                prims.append(capsule(centre, j.p_center, rr, "rod", f"rod_{j.name}"))
-                prims[-1]["mass"] = 0.0
         for i, j in enumerate(link.joints):
-            if j.remote:  # a pin: the rod ends on the joint point
-                used_ball = True
-                prims += _rod(centre, j.p_link, rr, "rod", f"rod_{i}", sd, [z, j.pivot_z])
-                continue
             want_l = kind == "l_plate" or (kind == "auto" and abs(float(np.dot(j.z, z))) < 0.3)
             pl = None
             if want_l:
@@ -696,7 +629,7 @@ def resolve_link_shapes(link, opts) -> list:
             else:
                 start = a0 + z * rr
                 prims += _rod(start, link.foot["pos"], rr, "rod", "rod_foot", sd, [z])
-        if (used_ball or (not link.joints and link.foot is None)) and show_ball and kind != "l_plate" and not j0.remote:
+        if (used_ball or (not link.joints and link.foot is None)) and show_ball and kind != "l_plate":
             prims.append(sphere(motor_c, sd.get("r_a", renv * scale), "ball", "ball_drive"))
     return prims
 

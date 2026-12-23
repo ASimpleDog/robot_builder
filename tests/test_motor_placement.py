@@ -1,13 +1,11 @@
-"""Motors that do not sit on their joint: motor_shift, motor_at, motor_on, and the masses that go with them."""
+"""A motor slid along its joint axis (motor_shift), and the masses a robot file can state: link com, foot, motor."""
 
 import copy
-import math
 
 import mujoco
 import numpy as np
-import pytest
 
-from robot_bones import SpecError, build, resolve
+from robot_bones import build, resolve
 from robot_bones.motors import generic_mass
 
 LEG = {
@@ -40,7 +38,6 @@ LEG = {
         ],
     },
 }
-REMOTE = {"motor_at": [0, -20, 0]}  # the knee motor on the thigh, next to the hip
 
 
 def leg(hip=None, knee=None, thigh=None, shank=None, motor=None):
@@ -90,58 +87,27 @@ def test_motor_shift_takes_a_formula():
     assert far.origin[1] == 100
 
 
-def test_motor_at_puts_the_motor_on_the_parent_link():
-    r = resolve(leg(knee=REMOTE))
-    knee, thigh = joint(r, "knee"), link(r, "thigh")
-    assert knee.remote and knee.carrier is thigh and knee in thigh.carried
-    assert np.allclose(knee.p_center, [0, -20, 0]) and np.allclose(knee.p_link, [0, 0, -200])
-    assert np.allclose(knee.face_in_child, 0), "a pin joint: the child frame is the joint point"
-
-    m, d = zero_pose(leg(knee=REMOTE))
+def test_motor_shift_leaves_the_masses_on_their_links():
+    """Slid or not, the stator is part of the parent link and the output flange part of the child link."""
+    motor = generic_mass(30)
     m0, d0 = zero_pose(leg())
+    m, d = zero_pose(leg(knee={"motor_shift": 40}))
+    for model in (m0, m):
+        assert np.isclose(model.body("thigh").mass[0], 0.4 + 0.9 * motor + 0.1 * motor, atol=1e-6), (
+            "the stator of the knee motor and the output flange of the hip motor ride on the thigh"
+        )
     j = m.joint("knee").id
     assert np.allclose(d.xanchor[j], d0.xanchor[m0.joint("knee").id]) and np.allclose(d.xaxis[j], [0, 1, 0])
-    motor = generic_mass(30)
-    foot = 1200.0 * 4 / 3 * math.pi * 0.018**3
-    assert np.isclose(m.body("thigh").mass[0], 0.4 + motor + 0.1 * motor, atol=1e-6), (
-        "the whole knee motor and the rotor of the hip motor ride on the thigh"
-    )
-    assert np.isclose(m.body("shank").mass[0], 0.2 + foot, atol=1e-6)
-    assert np.isclose(m0.body("shank").mass[0], 0.2 + foot + 0.1 * motor, atol=1e-6)
+    assert (m.body("thigh").ipos - m0.body("thigh").ipos)[1] > 0.01, "the thigh's centre of mass follows the stator"
     act = m.actuator("knee")
     assert act.trnid[0] == j and np.isclose(act.forcerange[1], 30)
-    assert np.isclose(m.dof_armature[m.joint("knee").dofadr[0]], m0.dof_armature[m0.joint("knee").dofadr[0]])
-
-
-def test_motor_on_names_a_link_further_up():
-    spec = leg(knee={"motor_at": [0, 30, 20], "motor_on": "trunk", "motor_z": [1, 0, 0]})
-    r = resolve(spec)
-    knee = joint(r, "knee")
-    assert knee.carrier is r.base and knee in r.base.carried and knee not in link(r, "thigh").carried
-    assert np.allclose(knee.z, [1, 0, 0]) and np.allclose(knee.axis, [0, 1, 0]), "motor axis and pin axis differ"
-    m, _ = zero_pose(spec)
-    assert np.isclose(m.body("thigh").mass[0], 0.4 + 0.1 * generic_mass(30), atol=1e-6)
-
-
-@pytest.mark.parametrize(
-    "keys, message",
-    [
-        ({"motor_at": [0, 0, 0], "motor_shift": 5}, "motor_at or motor_shift, not both"),
-        ({"motor_on": "trunk"}, "motor_on needs motor_at"),
-        ({"motor_z": [1, 0, 0]}, "motor_z needs motor_at"),
-        ({"motor_at": [0, 0, 0], "motor_on": "shank"}, "shank"),
-    ],
-)
-def test_wrong_motor_keys_say_what_is_wrong(keys, message):
-    with pytest.raises(SpecError, match=message):
-        resolve(leg(knee=keys))
 
 
 def test_link_com_centres_the_structural_mass():
     """Moving `com` by a vector moves the link's centre of mass by that vector times structure mass / link mass."""
     com_a, com_b = np.array([10.0, -15.0, -60.0]), np.array([-5.0, 20.0, -120.0])
-    ma, _ = zero_pose(leg(thigh={"com": com_a.tolist()}, knee=REMOTE))
-    mb, _ = zero_pose(leg(thigh={"com": com_b.tolist()}, knee=REMOTE))
+    ma, _ = zero_pose(leg(thigh={"com": com_a.tolist()}))
+    mb, _ = zero_pose(leg(thigh={"com": com_b.tolist()}))
     total = ma.body("thigh").mass[0]
     assert np.isclose(total, mb.body("thigh").mass[0])
     moved = (ma.body("thigh").ipos - mb.body("thigh").ipos) * 1000.0 * total
@@ -149,10 +115,10 @@ def test_link_com_centres_the_structural_mass():
 
 
 def test_foot_mass_and_generic_mass_are_taken_from_the_file():
-    spec = leg(shank={"foot": {"pos": [0, 0, -240], "r": 18, "mass": 0.05}}, motor={"mass": 0.9}, knee=REMOTE)
+    spec = leg(shank={"foot": {"pos": [0, 0, -240], "r": 18, "mass": 0.05}}, motor={"mass": 0.9})
     heavy, plain = joint(resolve(spec), "knee").motor, joint(resolve(leg()), "knee").motor
     assert heavy.properties["mass"] == 0.9 and heavy.geometry["d_body"] > plain.geometry["d_body"]
     assert heavy.armature == plain.armature, "the armature follows the torque, not the mass"
     m, _ = zero_pose(spec)
-    assert np.isclose(m.body("shank").mass[0], 0.2 + 0.05, atol=1e-6)
-    assert np.isclose(m.body("thigh").mass[0], 0.4 + 0.9 + 0.09, atol=1e-6)
+    assert np.isclose(m.body("shank").mass[0], 0.2 + 0.05 + 0.09, atol=1e-6), "structure, foot, knee output flange"
+    assert np.isclose(m.body("thigh").mass[0], 0.4 + 0.81 + 0.09, atol=1e-6), "structure, knee stator, hip flange"

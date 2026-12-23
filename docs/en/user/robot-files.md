@@ -106,10 +106,7 @@ A joint entry puts one motor on its parent link and carries the child link.
 | `z` | Direction of the motor axis, from the back to the output. |
 | `x` | Direction of the cable outlet. Optional. |
 | `sign` | The joint turns about `sign * z`. Default 1. |
-| `motor_shift` | Slides the motor along its axis by this many mm, towards the output if positive. The joint point and the child link stay where they are. |
-| `motor_at` | The motor does not sit on the joint: this is its centre, in the frame of the link that carries it. See [a motor away from its joint](#a-motor-away-from-its-joint). |
-| `motor_on` | With `motor_at`: the link that carries the motor, the parent link or one further up towards the base. Default: the parent link. |
-| `motor_z`, `motor_x` | With `motor_at`: the directions of the motor axis and of the cable outlet. Default: `z` and `x`. |
+| `motor_shift` | Slides the motor along its axis by this many mm, towards the output if positive. The joint point and the child link stay where they are. See [a motor slid along its axis](#a-motor-slid-along-its-axis). |
 | `range` | Joint limits. Without it the joint has no limits. |
 | `init` | Angle in the home pose. |
 | `locked` | Angle at which the joint is held. A locked joint is not a degree of freedom. |
@@ -128,23 +125,21 @@ A link has these keys:
 | `mounts` | Things on the link, for example a phone. See [sensors and terrain](sensors-terrain.md). |
 | `children` | The joints that the link carries. |
 
-### A motor away from its joint
+### A motor slid along its axis
 
-`out`, `pos` or `center` put the motor on the joint, and the child link frame sits on the output face (`out`, `pos`) or on the motor centre (`center`). Two keys move the motor away from there.
+Every motor sits on the joint that it drives. `out`, `pos` or `center` name the joint point, and the child link frame sits there: on the output face (`out`, `pos`) or on the motor centre (`center`).
 
-`motor_shift` keeps the motor on the joint axis and slides it along the axis. The child link frame stays on the joint point, and a stub of rod along the axis joins the output face to it. The value can be a formula: `motor_shift: 16.4 - thigh_y` keeps the motor at one place of the parent link while `thigh_y` moves the joint point.
-
-`motor_at` takes the motor off the joint. The joint is then a pin at the point that `out`, `pos` or `center` names, `z` is the pin's axis, and the whole motor, output flange included, belongs to the link that carries it. This is the knee of a leg whose knee motor sits at the top of the thigh and drives the shank through a rod:
+`motor_shift` slides the motor along the joint axis and leaves the joint point where it is. The rods of the two links stay where they are, and stubs of rod along the axis reach the motor. This is the hip pitch joint of `go2`. The two rods of the leg lie in one plane, 142 mm from the middle of the trunk, and the motor sits 79.1 mm further in:
 
 ```yaml
-- name: calf_joint
-  motor: m45
-  center: [0, 0, calf_z]      # the knee pin, in the thigh frame
+- name: thigh_joint
+  motor: m24
+  out: [0, thigh_y, 0]           # the joint point, in the hip frame: in the plane of the leg
   z: [0, 1, 0]
-  motor_at: [0, -20.3, 0]     # the motor centre, in the thigh frame: on the hip axis
+  motor_shift: 16.4 - thigh_y    # -79.1 mm for thigh_y = 95.5
 ```
 
-The viewer draws a green ball on the pin and a thin dark rod from the motor to the joint it drives. The actuator of the exported model acts on the joint with the motor's torque limit, armature and damping, as for a motor on the joint.
+With this formula the motor keeps its place on the parent link while `thigh_y` moves the joint point.
 
 ## Templates
 

@@ -155,7 +155,7 @@ def scene_from_build(b: Build) -> dict:
 
 def _frame(j, index, m):
     """Motor frame (origin P_mount, x to the cable outlet, z along the axis) in the parent body."""
-    return {"body": index[m.body(j.carrier.name).id], "pos": _r(j.p_mount * 1e-3), "x": _r(j.x), "z": _r(j.z)}
+    return {"body": index[m.body(j.parent.name).id], "pos": _r(j.p_mount * 1e-3), "x": _r(j.x), "z": _r(j.z)}
 
 
 def _under(m, bid, root):
