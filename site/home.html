@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="{{lang}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{title}}</title>
+<meta name="description" content="{{description}}">
+<link rel="icon" href="{{root}}builder/favicon.svg" type="image/svg+xml">
+<link rel="alternate icon" href="{{root}}builder/favicon.png" type="image/png">
+<link rel="alternate" hreflang="{{other_lang}}" href="{{other_href}}">
+<link rel="stylesheet" href="{{root}}home.css">
+</head>
+<body>
+<a class="skip" href="#main">{{skip}}</a>
+<header class="top">
+  <a class="brand" href="{{home_href}}"><svg viewBox="0 0 128 128" aria-hidden="true"><path fill="currentColor" d="M48.9 41.8L67.29 55.59A22 22 0 0 1 75.09 45.19L56.7 31.4ZM50.65 110.54L77.96 82.58A22 22 0 0 1 68.66 73.49L41.35 101.46Z"/><circle cx="40" cy="27" r="16" fill="none" stroke="currentColor" stroke-width="12"/><circle cx="46" cy="106" r="13" fill="currentColor"/><circle class="knee" cx="88" cy="63" r="17"/></svg><b>Bones</b></a>
+  <nav aria-label="{{nav_label}}">
+    <a href="{{builder_href}}#asimpledog">{{nav_builder}}</a>
+    <a href="{{motors_href}}">{{nav_motors}}</a>
+    <a href="{{docs_href}}">{{nav_docs}}</a>
+    <a href="{{repository}}">GitHub</a>
+    <a class="lang" href="{{other_href}}" lang="{{other_lang}}" hreflang="{{other_lang}}">{{other_name}}</a>
+  </nav>
+</header>
+
+<main id="main">
+<section class="hero" id="hero" data-src="{{root}}data/hero.json">
+  <div class="stage" id="stage">
+    <img class="poster" src="{{root}}img/hero.jpg" alt="{{poster_alt}}" width="1600" height="919">
+  </div>
+  <div class="sheet">
+    <h1>{{h1}}</h1>
+    <p class="lede">{{lede}}</p>
+    <form class="dims" id="dims" aria-label="{{dims_label}}">
+      <label class="dim">
+        <span class="nm">{{thigh}} <code>thigh_len</code></span>
+        <input type="range" id="dim-x" min="{{x_min}}" max="{{x_max}}" step="0.5" value="{{x_start}}">
+        <output id="dim-x-v" for="dim-x">{{x_start}} mm</output>
+      </label>
+      <label class="dim">
+        <span class="nm">{{shank}} <code>shank_len</code></span>
+        <input type="range" id="dim-y" min="{{y_min}}" max="{{y_max}}" step="0.5" value="{{y_start}}">
+        <output id="dim-y-v" for="dim-y">{{y_start}} mm</output>
+      </label>
+      <fieldset class="motors">
+        <legend>{{motor}}</legend>
+        {{motor_options_html}}
+      </fieldset>
+    </form>
+    <dl class="readout" id="readout" aria-live="polite">
+      <div><dt>{{mass}}</dt><dd><span id="r-mass">15.70</span> kg</dd></div>
+      <div><dt>{{height}}</dt><dd><span id="r-height">365</span> mm</dd></div>
+      <div><dt>{{torque}}</dt><dd>16 × <span id="r-tau">36</span> N·m</dd></div>
+    </dl>
+    <p class="actions">
+      <a class="btn primary" href="{{builder_href}}#asimpledog">{{cta_builder}}</a>
+      <a class="btn" href="{{docs_href}}">{{cta_docs}}</a>
+    </p>
+  </div>
+  <p class="caption">{{hero_caption}}</p>
+</section>
+
+<section class="band" id="outputs">
+  <div class="lead">
+    <h2>{{out_h}}</h2>
+    <p>{{out_p}}</p>
+  </div>
+  <div class="body">
+<pre><code><span class="k">from</span> robot_bones <span class="k">import</span> Design, write_designs
+
+dog = Design.load(<span class="s">"asimpledog"</span>)
+longer = dog.set(thigh_len=220, shank_len=290)
+longer.save(<span class="s">"out"</span>)
+longer.to_fusion(<span class="s">"fusion"</span>)
+
+batch = [dog, *dog.sample(16, spread=0.25, seed=0)]
+write_designs(batch, <span class="s">"batch"</span>)</code></pre>
+    <dl class="files">
+      <div><dt><code>out/asimpledog.xml</code></dt><dd>{{file_mjcf}}</dd></div>
+      <div><dt><code>out/asimpledog.urdf</code></dt><dd>{{file_urdf}}</dd></div>
+      <div><dt><code>out/asimpledog.actuators.json</code></dt><dd>{{file_act}}</dd></div>
+      <div><dt><code>fusion/</code></dt><dd>{{file_fusion}}</dd></div>
+      <div><dt><code>batch/params.csv</code></dt><dd>{{file_batch}}</dd></div>
+    </dl>
+  </div>
+</section>
+
+<section class="band" id="library">
+  <div class="lead">
+    <h2>{{lib_h}}</h2>
+    <p>{{lib_p}}</p>
+  </div>
+  <div class="body">
+    <figure class="lineup">
+      <img src="{{root}}img/lineup-{{language}}.jpg" alt="{{lineup_alt}}" width="1600" height="900" loading="lazy">
+      <figcaption>{{lineup_caption}}</figcaption>
+    </figure>
+    <div class="two tables">
+      <table>
+        <caption>{{motors_caption}}</caption>
+        <thead><tr><th>{{th_name}}</th><th>{{th_model}}</th><th>{{th_tau}}</th><th>kg</th><th>Ø mm</th></tr></thead>
+        <tbody>
+{{motor_rows_html}}
+        </tbody>
+      </table>
+      <table>
+        <caption>{{robots_caption}}</caption>
+        <thead><tr><th>{{th_name}}</th><th>{{th_robot}}</th><th>{{th_dof}}</th><th>kg</th></tr></thead>
+        <tbody>
+{{robot_rows_html}}
+        </tbody>
+      </table>
+    </div>
+    <p class="say">{{find_p}}</p>
+<pre><code>$ bones motors "tau_peak>=20" "mass&lt;1"
+{{find_output}}</code></pre>
+  </div>
+</section>
+
+<section class="band" id="use">
+  <div class="lead">
+    <h2>{{use_h}}</h2>
+  </div>
+  <div class="body">
+    <ul class="ways">
+      <li><a href="{{builder_href}}#asimpledog"><b>{{way_builder}}</b><span>{{way_builder_p}}</span></a></li>
+      <li><a href="{{motors_href}}"><b>{{way_motors}}</b><span>{{way_motors_p}}</span></a></li>
+      <li><a href="{{docs_href}}"><b>{{way_docs}}</b><span>{{way_docs_p}}</span></a></li>
+      <li><a href="{{repository}}"><b>{{way_code}}</b><span>{{way_code_p}}</span></a></li>
+      <li><a href="{{root}}docs/llms.txt"><b>{{way_agents}}</b><span>{{way_agents_p}}</span></a></li>
+    </ul>
+  </div>
+</section>
+
+<section class="band" id="showcase">
+  <div class="lead">
+    <h2>{{show_h}}</h2>
+  </div>
+  <div class="body">
+    <p class="say">{{show_p}}</p>
+    <p><a class="btn" href="{{showcase}}">{{show_link}}</a></p>
+  </div>
+</section>
+{{paper_html}}
+<section class="band" id="install">
+  <div class="lead">
+    <h2>{{inst_h}}</h2>
+    <p>{{inst_p}}</p>
+  </div>
+  <div class="body">
+<pre><code>git clone {{repository}}.git
+cd robot_builder
+uv sync
+uv run bones serve --open</code></pre>
+  </div>
+</section>
+</main>
+
+<footer class="foot">
+  <span>© 2026 The Bones authors</span>
+  <span>{{licence}}</span>
+  <a href="{{repository}}">GitHub</a>
+  <a href="{{docs_href}}">{{nav_docs}}</a>
+  <a href="{{other_href}}" lang="{{other_lang}}">{{other_name}}</a>
+</footer>
+<script type="module" src="{{root}}home.js"></script>
+</body>
+</html>

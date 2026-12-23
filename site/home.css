@@ -1,0 +1,171 @@
+/* The homepage. Colours and type are those of the builder (docs/design/tokens.json): black, white and one green,
+   chosen in OKLCH, and B612. The page is a drawing sheet: thin ink lines, a title block with the controls. */
+@font-face { font-family: "B612"; src: url("builder/fonts/b612-latin-400-normal.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "B612"; src: url("builder/fonts/b612-latin-700-normal.woff2") format("woff2"); font-weight: 700; font-display: swap; }
+@font-face { font-family: "B612 Mono"; src: url("builder/fonts/b612-mono-latin-400-normal.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+
+:root {
+  --ink: oklch(0.20 0.010 152); --ink-2: oklch(0.30 0.010 152); --muted: oklch(0.53 0.016 152);
+  --line: oklch(0.85 0.010 152); --hair: oklch(0.91 0.008 152); --paper: oklch(0.965 0.005 152); --panel: oklch(0.985 0.003 152);
+  --signal: oklch(0.52 0.135 152); --signal-deep: oklch(0.46 0.12 152); --spark: oklch(0.75 0.15 152);
+  --blue: oklch(0.56 0.18 262); --white: oklch(1 0 0); --model-green-pale: oklch(0.85 0.060 152);
+  --sans: "B612", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", "Source Han Sans SC", sans-serif;
+  --mono: "B612 Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --edge: clamp(16px, 3vw, 36px);      /* distance of the content from the window edge */
+  --bar: 56px;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { margin: 0; font: 16px/1.55 var(--sans); color: var(--ink); background: var(--paper); -webkit-font-smoothing: antialiased; }
+a { color: inherit; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+code, pre, output { font-family: var(--mono); }
+h1, h2 { margin: 0; font-weight: 700; letter-spacing: -0.01em; }
+p { margin: 0; }
+
+.skip { position: absolute; left: -999px; top: 8px; background: var(--ink); color: var(--white); padding: 6px 12px; z-index: 10; }
+.skip:focus { left: 8px; }
+
+/* ---------------------------------------------------------------- top bar */
+.top { height: var(--bar); display: flex; align-items: center; gap: 24px; padding: 0 var(--edge); background: var(--panel); border-bottom: 1px solid var(--ink); }
+.brand { display: flex; align-items: center; gap: 8px; text-decoration: none; }
+.brand svg { width: 26px; height: 26px; }
+.brand .knee { fill: var(--signal); }
+.brand b { font-size: 20px; letter-spacing: 0; }
+.top nav { margin-left: auto; display: flex; align-items: center; gap: clamp(12px, 2.4vw, 28px); font-size: 15px; }
+.top nav a { text-decoration: none; padding: 6px 0; border-bottom: 1px solid transparent; }
+.top nav a:hover { border-bottom-color: var(--ink); }
+.top nav a.lang { border: 1px solid var(--ink); border-radius: 2px; padding: 3px 10px; font-size: 14px; }
+.top nav a.lang:hover { background: var(--white); }
+
+/* ---------------------------------------------------------------- hero: the robot fills the sheet, the controls sit in its title block */
+.hero { position: relative; height: calc(100vh - var(--bar)); height: calc(100svh - var(--bar)); min-height: 620px; max-height: 920px; overflow: hidden; border-bottom: 1px solid var(--ink); }
+.stage { position: absolute; inset: 0; }
+.stage canvas, .stage .label-layer { position: absolute; inset: 0; }
+.stage canvas { cursor: grab; }
+.stage canvas:active { cursor: grabbing; }
+.stage .label-layer { pointer-events: none; }
+.poster { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 62% 50%; }
+.hero.live .poster { display: none; }
+.sheet { position: absolute; left: var(--edge); top: 50%; transform: translateY(-50%); width: min(440px, calc(100% - 2 * var(--edge))); background: var(--panel); border: 1px solid var(--ink); }
+.sheet > * { padding-inline: 22px; }
+.sheet h1 { font-size: clamp(30px, 3.1vw, 42px); line-height: 1.08; padding-top: 22px; text-wrap: balance; }
+.lede { padding-top: 12px; padding-bottom: 18px; color: var(--ink-2); font-size: 15px; }
+.caption { position: absolute; right: var(--edge); bottom: var(--edge); font-size: 13px; color: var(--muted); background: color-mix(in oklch, var(--paper) 80%, transparent); padding: 2px 8px; pointer-events: none; }
+
+/* a length is a dimension line: a rule with two end ticks, and the green joint as the handle */
+.dims { border-top: 1px solid var(--ink); padding-top: 14px; padding-bottom: 6px; }
+.dim { display: grid; grid-template-columns: 1fr auto; align-items: baseline; column-gap: 12px; padding-bottom: 12px; }
+.dim .nm { font-size: 14px; }
+.dim code { font-size: 12px; color: var(--muted); margin-left: 4px; }
+.dim output { font-size: 14px; min-width: 9ch; text-align: right; }
+.dim input { grid-column: 1 / -1; -webkit-appearance: none; appearance: none; width: 100%; height: 22px; margin: 2px 0 0; background: transparent; cursor: ew-resize;
+  border-inline: 1px solid var(--ink); }
+.dim input::-webkit-slider-runnable-track { height: 1px; background: var(--ink); }
+.dim input::-moz-range-track { height: 1px; background: var(--ink); }
+.dim input::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px; margin-top: -9px; border-radius: 50%; background: var(--signal); border: 2px solid var(--panel); box-shadow: 0 0 0 1px var(--ink); }
+.dim input::-moz-range-thumb { width: 14px; height: 14px; border-radius: 50%; background: var(--signal); border: 2px solid var(--panel); box-shadow: 0 0 0 1px var(--ink); }
+.dim input:hover::-webkit-slider-thumb { background: var(--signal-deep); }
+.dim input:hover::-moz-range-thumb { background: var(--signal-deep); }
+
+/* a motor is a ring, drawn at the scale of its diameter */
+.motors { border: 0; margin: 0; padding: 0 0 12px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.motors legend { font-size: 14px; padding: 0 0 6px; }
+.motor { display: grid; justify-items: center; padding: 4px 2px 6px; border: 1px solid var(--hair); border-radius: 2px; cursor: pointer; background: var(--panel); }
+.motor input { position: absolute; opacity: 0; pointer-events: none; }
+.motor svg { width: 40px; height: 40px; }
+.motor circle { fill: none; stroke: var(--ink); stroke-width: 6; }
+.motor b { font-size: 13px; }
+.motor span { font: 11px var(--mono); color: var(--muted); }
+.motor:hover { border-color: var(--ink); }
+.motor:has(input:checked) { border-color: var(--ink); background: var(--white); box-shadow: inset 0 -3px 0 var(--signal); }
+.motor:has(input:checked) circle { stroke: var(--signal); }
+.motor:has(input:focus-visible) { outline: 2px solid var(--blue); outline-offset: 2px; }
+
+.readout { margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, auto); border-top: 1px solid var(--ink); border-bottom: 1px solid var(--ink); }
+.readout div { padding: 8px 0 9px 22px; border-left: 1px solid var(--hair); }
+.readout div:first-child { border-left: 0; }
+.readout dt { font-size: 11px; color: var(--muted); }
+.readout dd { margin: 0; font: 15px var(--mono); white-space: nowrap; }
+.actions { display: flex; flex-wrap: wrap; gap: 10px; padding-top: 16px; padding-bottom: 20px; }
+.btn { display: inline-block; border: 1px solid var(--ink); background: var(--panel); padding: 8px 16px; border-radius: 2px; text-decoration: none; font-size: 15px; }
+.btn:hover { background: var(--white); }
+.btn.primary { background: var(--signal); border-color: var(--signal); color: var(--white); }
+.btn.primary:hover { background: var(--signal-deep); border-color: var(--signal-deep); }
+
+/* ---------------------------------------------------------------- bands: the name of a part on the left, its content on the right */
+.band { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); gap: 24px clamp(24px, 4vw, 64px); max-width: 1280px; margin: 0 auto; padding: clamp(40px, 6vw, 72px) var(--edge); }
+.band + .band { border-top: 1px solid var(--ink); }
+.band h2 { font-size: clamp(22px, 2.2vw, 28px); line-height: 1.15; text-wrap: balance; }
+.band .lead p { padding-top: 14px; color: var(--ink-2); max-width: 44ch; }
+.body { min-width: 0; display: grid; gap: 22px; align-content: start; }
+.two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 22px clamp(20px, 3vw, 40px); align-items: start; }
+.say { max-width: 68ch; }
+
+pre { margin: 0; padding: 16px 18px; background: var(--ink); color: var(--paper); font-size: 13px; line-height: 1.6; border-radius: 2px; overflow-x: auto; }
+pre .k { color: var(--spark); }
+pre .s { color: var(--model-green-pale); }
+
+.files { margin: 0; display: grid; }
+.files div { display: grid; grid-template-columns: minmax(0, 17em) minmax(0, 1fr); gap: 2px 24px; padding: 9px 0; border-top: 1px solid var(--line); }
+.files div:last-child { border-bottom: 1px solid var(--line); }
+.files dt code { font-size: 13px; }
+.files dd { margin: 0; color: var(--ink-2); font-size: 15px; }
+
+.lineup { margin: 0; }
+.lineup img { display: block; width: 100%; height: auto; border: 1px solid var(--ink); background: var(--paper); }
+.lineup figcaption { padding-top: 8px; font-size: 13px; color: var(--muted); }
+
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+caption { text-align: left; font-weight: 700; font-size: 15px; padding-bottom: 6px; }
+th, td { text-align: left; padding: 5px 10px 5px 0; border-top: 1px solid var(--line); white-space: nowrap; }
+th { font-weight: 400; font-size: 12px; color: var(--muted); border-top: 1px solid var(--ink); }
+tbody tr:last-child td { border-bottom: 1px solid var(--line); }
+td code { font-size: 12.5px; }
+td:nth-child(n + 3), th:nth-child(n + 3) { text-align: right; font-family: var(--mono); padding-right: 0; padding-left: 10px; }
+.tables { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); }
+.tables table:last-child td:nth-child(2) { white-space: normal; }
+
+.ways { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--ink); }
+.ways a { display: grid; grid-template-columns: minmax(150px, 220px) minmax(0, 1fr); gap: 6px 24px; padding: 16px 8px 16px 0; border-bottom: 1px solid var(--line); text-decoration: none; }
+.ways b { font-size: 17px; }
+.ways span { color: var(--ink-2); }
+.ways a:hover { background: var(--panel); }
+.ways a:hover b { text-decoration: underline; text-decoration-color: var(--signal); text-decoration-thickness: 2px; text-underline-offset: 4px; }
+
+.foot { display: flex; flex-wrap: wrap; gap: 8px 28px; padding: 22px var(--edge); background: var(--ink); color: var(--paper); font-size: 13px; }
+.foot span:first-child { margin-right: auto; }
+.foot a { text-decoration: none; }
+.foot a:hover { text-decoration: underline; }
+
+/* ---------------------------------------------------------------- narrow windows: the robot on top, the title block under it */
+/* a short window: the title block gets tighter, so that it fits the stage */
+@media (min-width: 821px) and (max-height: 800px) {
+  .sheet h1 { font-size: 30px; padding-top: 16px; }
+  .lede { padding-top: 8px; padding-bottom: 12px; font-size: 14px; }
+  .dims { padding-top: 10px; padding-bottom: 2px; }
+  .dim { padding-bottom: 8px; }
+  .motor svg { width: 32px; height: 32px; }
+  .actions { padding-top: 12px; padding-bottom: 14px; }
+}
+@media (max-width: 820px) {
+  .hero { height: auto; max-height: none; min-height: 0; overflow: visible; }
+  .stage { position: relative; inset: auto; height: 56vh; height: 56svh; min-height: 320px; border-bottom: 1px solid var(--ink); }
+  .stage canvas { touch-action: pan-y !important; }
+  .poster { object-position: 50% 50%; }
+  .sheet { position: static; transform: none; width: auto; border: 0; }
+  .files div { grid-template-columns: minmax(0, 1fr); }
+  .caption { position: static; padding: 0 22px 16px; background: none; }
+  .band, .two, .tables { grid-template-columns: minmax(0, 1fr); }
+  .ways a { grid-template-columns: minmax(0, 1fr); }
+  table { font-size: 13px; }
+  td:nth-child(2) { white-space: normal; }
+}
+@media (max-width: 420px) {
+  .top { gap: 10px; }
+  .top nav { gap: 10px; font-size: 14px; }
+  .readout { grid-template-columns: 1fr; }
+  .readout div { border-left: 0; border-top: 1px solid var(--hair); }
+  .readout div:first-child { border-top: 0; }
+}
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }

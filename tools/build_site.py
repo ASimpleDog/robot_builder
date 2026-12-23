@@ -1,0 +1,249 @@
+"""Build the project site: the homepage, the builder and the documentation.
+
+    site/build/index.html        homepage in English
+    site/build/zh/index.html     homepage in Chinese
+    site/build/data/hero.json    the robots of the small builder on the homepage
+    site/build/builder/          the web viewer as static files (`bones static`)
+    site/build/docs/             the documentation site (docs/build_docs.py)
+
+Run it from the repository root: `uv run python tools/build_site.py`. `--base-url` is the public address of the site;
+it gives absolute links in the documentation's `llms.txt`. `--skip-docs` leaves the documentation out, for a quick
+look at the homepage.
+
+The sources of the homepage are in `site/`: `home.html` is the page with `{{name}}` slots, `home.json` holds the
+texts of both languages, `home.css` and `home.js` are copied as they are. `site/img/` holds the pictures;
+`tools/site_pictures.cjs` takes them from the built site.
+"""
+
+from __future__ import annotations
+
+import argparse
+import html
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+SITE = ROOT / "site"
+sys.path.insert(0, str(ROOT / "src"))
+
+from robot_bones.catalog import find_motors  # noqa: E402
+from robot_bones.server import make_scene, robots_index  # noqa: E402
+from robot_bones.static_site import _delta, export_static  # noqa: E402
+
+# The small builder on the homepage: one robot, two lengths and the motor type.
+HERO_ROBOT = "asimpledog"
+HERO_ALIAS = "rs06"  # the motor alias of that robot which the motor buttons replace
+HERO_MOTORS = ("rs02", "rs06", "rs03", "rs04")
+HERO_AXES = {"thigh_len": (140.0, 220.0, 300.0), "shank_len": (180.0, 280.0, 380.0)}
+REPOSITORY = "https://github.com/ASimpleDog/robot_builder"
+SHOWCASE = "https://asimpledog.pages.dev/"
+
+
+def hero_data() -> dict:
+    """The scenes of the homepage builder: for each motor, the robot at each node of a 3 x 3 grid of the two lengths.
+
+    The page interpolates between the four nodes around a slider position. The scenes have the same structure, so
+    the first scene of a motor is stored as its difference from ``base``, and the other scenes of that motor as
+    their difference from its first scene. Lengths are rounded to 0.01 mm.
+    """
+    (ax, xs), (ay, ys) = HERO_AXES.items()
+    start = make_scene({"name": HERO_ROBOT})
+    default = {p["name"]: p["value"] for p in start["params"]}
+    drop = ("params", "presets", "zh", "description")  # the page shows the robot, not its texts
+    motors, cells, base = [], [], None
+    library = {m.name: m for m in find_motors()}
+    for name in HERO_MOTORS:
+        m = library[name]
+        motors.append(
+            {
+                "name": name,
+                "label": m.label.replace("RobStride ", ""),
+                "tau_peak": m.properties["tau_peak"],
+                "mass": m.properties["mass"],
+                "d_body": m.geometry["d_body"],
+            }
+        )
+        grid, first = [], None
+        for y in ys:
+            for x in xs:
+                req = {"name": HERO_ROBOT, "overrides": {ax: x, ay: y}}
+                if name != HERO_ALIAS:
+                    req["motors"] = {HERO_ALIAS: {"file": name}}
+                sc = _rounded({k: v for k, v in make_scene(req).items() if k not in drop})
+                if base is None:
+                    base = sc
+                grid.append(_delta(first or base, sc))
+                first = first or sc
+        cells.append(grid)
+    return {
+        "robot": HERO_ROBOT,
+        "x": {"name": ax, "values": xs, "start": default[ax]},
+        "y": {"name": ay, "values": ys, "start": default[ay]},
+        "motors": motors,
+        "start_motor": HERO_ALIAS,
+        "base": base,
+        "cells": cells,
+    }
+
+
+def _rounded(value):
+    if isinstance(value, float):
+        return round(value, 5)
+    if isinstance(value, list):
+        return [_rounded(v) for v in value]
+    if isinstance(value, dict):
+        return {k: _rounded(v) for k, v in value.items()}
+    return value
+
+
+def _num(v: float, digits: int = 3) -> str:
+    return f"{v:.{digits}f}".rstrip("0").rstrip(".")
+
+
+def motor_rows(motors_href: str) -> str:
+    """The rows of the motor table. Each name leads to that motor on the motor page."""
+    rows = []
+    for m in find_motors(sort="tau_peak"):
+        p, g = m.properties, m.geometry
+        rows.append(
+            f'<tr><td><a href="{motors_href}#{m.name}"><code>{m.name}</code></a></td><td>{html.escape(m.label)}</td>'
+            f"<td>{_num(p['tau_peak'])}</td><td>{_num(p['mass'])}</td><td>{_num(g['d_body'])}</td></tr>"
+        )
+    return "\n".join(rows)
+
+
+def robot_rows(language: str) -> str:
+    rows = []
+    for r in robots_index(drafts=False):
+        label = (r.get("zh") or {}).get("label", r["label"]) if language == "zh" else r["label"]
+        rows.append(
+            f"<tr><td><code>{r['name']}</code></td><td>{html.escape(label)}</td><td>{r['ndof']}</td>"
+            f"<td>{r['mass']:.2f}</td></tr>"
+        )
+    return "\n".join(rows)
+
+
+def motor_options(data: dict) -> str:
+    """The motor buttons: each ring is drawn at the scale of the motor's body diameter."""
+    biggest = max(m["d_body"] for m in data["motors"])
+    out = []
+    for m in data["motors"]:
+        r = 15 * m["d_body"] / biggest
+        checked = " checked" if m["name"] == data["start_motor"] else ""
+        out.append(
+            f'<label class="motor"><input type="radio" name="motor" value="{m["name"]}"{checked}>'
+            f'<svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="{r - 3:.1f}"/></svg>'
+            f"<b>{html.escape(m['label'])}</b><span>{_num(m['tau_peak'])} N·m</span></label>"
+        )
+    return "\n".join(out)
+
+
+def render(template: str, values: dict) -> str:
+    def put(match):
+        key = match.group(1)
+        if key not in values:
+            raise KeyError(f"home.html names '{key}', which has no text")
+        value = values[key]
+        return value if key.endswith("_html") else html.escape(str(value), quote=True)
+
+    return re.sub(r"\{\{(\w+)\}\}", put, template)
+
+
+def write_home(out: Path, data: dict, texts: dict | None = None) -> None:
+    """Write the two homepages, their style, script and pictures into ``out``.
+
+    ``texts`` is the content of ``site/home.json``; the file is read when it is not given.
+    """
+    texts = texts or json.loads((SITE / "home.json").read_text(encoding="utf-8"))
+    template = (SITE / "home.html").read_text(encoding="utf-8")
+    paper = texts.get("paper")  # {"title", "authors", "url"} once the paper is out
+    for language in ("en", "zh"):
+        root = "" if language == "en" else "../"
+        counts = {"{motor_count}": str(len(find_motors())), "{robot_count}": str(len(robots_index(drafts=False)))}
+        values = {}
+        for key, text in texts["texts"].items():
+            values[key] = text[language]
+            for slot, number in counts.items():
+                values[key] = values[key].replace(slot, number)
+        values.update(
+            lang="en" if language == "en" else "zh-CN",
+            language=language,
+            root=root,
+            home_href=f"{root}index.html" if language == "en" else "index.html",
+            other_href="zh/index.html" if language == "en" else "../index.html",
+            other_lang="zh-CN" if language == "en" else "en",
+            builder_href=f"{root}builder/index.html?lang={language}",
+            motors_href=f"{root}builder/motors.html?lang={language}",
+            docs_href=f"{root}docs/{language}/index.html",
+            repository=REPOSITORY,
+            showcase=SHOWCASE,
+            motor_options_html=motor_options(data),
+            motor_rows_html=motor_rows(f"{root}builder/motors.html?lang={language}"),
+            robot_rows_html=robot_rows(language),
+            find_output=subprocess.run(
+                [sys.executable, "-m", "robot_bones", "motors", "tau_peak>=20", "mass<1"],
+                capture_output=True,
+                text=True,
+                check=True,
+            ).stdout.rstrip(),
+            x_min=_num(data["x"]["values"][0]),
+            x_max=_num(data["x"]["values"][-1]),
+            x_start=_num(data["x"]["start"]),
+            y_min=_num(data["y"]["values"][0]),
+            y_max=_num(data["y"]["values"][-1]),
+            y_start=_num(data["y"]["start"]),
+            paper_html="",
+        )
+        if paper:
+            values["paper_html"] = render(
+                (SITE / "paper.html").read_text(encoding="utf-8"),
+                {**values, **{k: v[language] if isinstance(v, dict) else v for k, v in paper.items()}},
+            )
+        page = out / ("index.html" if language == "en" else "zh/index.html")
+        page.parent.mkdir(parents=True, exist_ok=True)
+        page.write_text(render(template, values), encoding="utf-8")
+    for name in ("home.css", "home.js"):
+        shutil.copyfile(SITE / name, out / name)
+    if (SITE / "img").is_dir():
+        shutil.copytree(SITE / "img", out / "img", dirs_exist_ok=True)
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description="Build the project site into site/build.")
+    ap.add_argument("-o", "--out", type=Path, default=SITE / "build")
+    ap.add_argument("--base-url", default=os.environ.get("SITE_BASE_URL", ""), help="public address of the site")
+    ap.add_argument("--skip-docs", action="store_true", help="leave the documentation out")
+    ap.add_argument("--skip-builder", action="store_true", help="keep the builder that is already in the folder")
+    a = ap.parse_args()
+    out = a.out.resolve()
+    out.mkdir(parents=True, exist_ok=True)
+
+    if not a.skip_builder:
+        export_static(
+            out / "builder",
+            home={"en": "../index.html", "zh": "../zh/index.html"},
+            docs=None if a.skip_docs else {"en": "../docs/en/", "zh": "../docs/zh/"},
+        )
+    data = hero_data()
+    (out / "data").mkdir(exist_ok=True)
+    (out / "data" / "hero.json").write_text(
+        json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8"
+    )
+    write_home(out, data)
+    if not a.skip_docs:
+        env = dict(os.environ, DOCS_IN_SITE="1")  # the sidebar then links to the other parts of the site
+        if a.base_url:
+            env["DOCS_BASE_URL"] = a.base_url.rstrip("/") + "/docs"
+        subprocess.run([sys.executable, str(ROOT / "docs" / "build_docs.py")], check=True, env=env)
+        shutil.rmtree(out / "docs", ignore_errors=True)
+        shutil.copytree(ROOT / "docs" / "build" / "html", out / "docs")
+    print(f"The site is in {out}")
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,9 @@
+// Cloudflare Workers configuration for the project site (static assets only): the homepage, the builder and the
+// documentation. tools/build_site.py writes ./build. The workflow .github/workflows/cloudflare.yml uses this file.
+{
+	"name": "bones",
+	"compatibility_date": "2026-11-26",
+	"assets": {
+		"directory": "./build"
+	}
+}

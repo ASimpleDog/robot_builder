@@ -1,0 +1,110 @@
+{
+  "paper": null,
+  "texts": {
+    "title": {"en": "Bones: robots from parameters", "zh": "Bones：用参数生成机器人"},
+    "description": {
+      "en": "Bones describes a robot by its motors and links. One robot file gives the MuJoCo model, the URDF and the Autodesk Fusion design.",
+      "zh": "Bones 用电机和连杆描述机器人，一份机器人文件生成 MuJoCo 模型、URDF 和 Autodesk Fusion 设计。"
+    },
+    "skip": {"en": "Skip to the content", "zh": "跳到正文"},
+    "nav_label": {"en": "Site", "zh": "站点"},
+    "nav_builder": {"en": "Builder", "zh": "Builder"},
+    "nav_motors": {"en": "Motors", "zh": "电机库"},
+    "nav_docs": {"en": "Docs", "zh": "文档"},
+    "other_name": {"en": "中文", "zh": "English"},
+
+    "h1": {"en": "Robots from parameters", "zh": "用参数生成机器人"},
+    "lede": {
+      "en": "A motor is three cylinders and a link is a length. Change a number, and the MuJoCo model, the URDF and the Autodesk Fusion design change with it.",
+      "zh": "电机是三个同轴圆柱，连杆是一个长度。改一个数，MuJoCo 模型、URDF 和 Autodesk Fusion 设计一起跟着变。"
+    },
+    "dims_label": {"en": "Dimensions of the robot", "zh": "机器人的尺寸"},
+    "thigh": {"en": "Thigh length", "zh": "大腿长"},
+    "shank": {"en": "Shank length", "zh": "小腿长"},
+    "motor": {"en": "Motor", "zh": "电机"},
+    "mass": {"en": "Mass", "zh": "质量"},
+    "height": {"en": "Trunk above ground", "zh": "机身离地"},
+    "torque": {"en": "Peak torque", "zh": "峰值扭矩"},
+    "cta_builder": {"en": "Open the builder", "zh": "打开 Builder"},
+    "cta_docs": {"en": "Read the docs", "zh": "看文档"},
+    "hero_caption": {"en": "ASimpleDog, 16 motors. Drag the robot to turn it.", "zh": "ASimpleDog，16 台电机。拖动机器人可以旋转。"},
+    "poster_alt": {
+      "en": "ASimpleDog as Bones draws it: a box trunk, four legs of rods and 16 motors drawn as cylinders.",
+      "zh": "Bones 画出的 ASimpleDog：方盒机身，四条由圆杆组成的腿，16 台电机画成圆柱。"
+    },
+
+    "out_h": {"en": "One robot file, five kinds of output", "zh": "一份机器人文件，五种输出"},
+    "out_p": {
+      "en": "A robot file lists parameters, motors, links and joints. Python reads it, changes values and writes these files. All of them use the same values.",
+      "zh": "机器人文件里写的是参数、电机、连杆和关节。用 Python 读进来、改数值，再写出这些文件，它们用的是同一组数值。"
+    },
+    "file_mjcf": {"en": "MuJoCo model (MJCF) with a floor, sensors and a keyframe for the home pose.", "zh": "MuJoCo 模型（MJCF），带地面、传感器和初始位姿的关键帧。"},
+    "file_urdf": {"en": "The same robot as URDF, made of primitive shapes.", "zh": "同一台机器人的 URDF，由基本形状组成。"},
+    "file_act": {"en": "Gains, limits, armature and home angle of each joint.", "zh": "每个关节的增益、限位、电枢惯量和初始角度。"},
+    "file_fusion": {"en": "Scripts that build the robot in Autodesk Fusion with the same parameter names.", "zh": "在 Autodesk Fusion 里生成这台机器人的脚本，参数名和文件里的一样。"},
+    "file_batch": {"en": "One row of values for each of the 17 designs of the batch.", "zh": "这一批 17 个设计，每个一行数值。"},
+
+    "lib_h": {"en": "A library of motors and robots", "zh": "电机库和机器人库"},
+    "lib_p": {
+      "en": "The package has {motor_count} motors and {robot_count} robots. Take one by its name, find the ones that meet a condition, or add your own file.",
+      "zh": "包里带 {motor_count} 款电机和 {robot_count} 台机器人。可以按名字取用，按条件检索，也可以加自己的文件。"
+    },
+    "lineup_alt": {
+      "en": "Robots of the library at one scale: quadrupeds, a biped, a humanoid and an arm, each drawn as motors and links.",
+      "zh": "库里的机器人按同一比例排开：四足、双足、人形和机械臂，都画成电机和连杆。"
+    },
+    "lineup_caption": {
+      "en": "Robots of the library at one scale, drawn as motors and links. The sizes of the robots of other makers come from their public MuJoCo models.",
+      "zh": "库里的机器人按同一比例摆放，都画成电机和连杆。其他厂家机器人的尺寸取自它们公开的 MuJoCo 模型。"
+    },
+    "motors_caption": {"en": "Motors", "zh": "电机"},
+    "robots_caption": {"en": "Robots", "zh": "机器人"},
+    "th_name": {"en": "Name", "zh": "名称"},
+    "th_model": {"en": "Model", "zh": "型号"},
+    "th_robot": {"en": "Robot", "zh": "机器人"},
+    "th_tau": {"en": "Peak N·m", "zh": "峰值 N·m"},
+    "th_dof": {"en": "Joints", "zh": "关节"},
+    "find_p": {
+      "en": "A search takes conditions on any value of a motor. These are the motors with a peak torque of 20 N·m or more that weigh less than 1 kg:",
+      "zh": "检索时可以对电机的任何一项数值写条件。下面是峰值扭矩不低于 20 N·m、质量小于 1 kg 的电机："
+    },
+
+    "use_h": {"en": "Where to go next", "zh": "接下来看哪里"},
+    "way_builder": {"en": "Builder", "zh": "Builder"},
+    "way_builder_p": {
+      "en": "The web viewer of the package. It shows each robot, lines them up at one scale and runs a MuJoCo simulation in the browser.",
+      "zh": "包自带的网页查看器。可以看每台机器人，把它们按同一比例排开，还能在浏览器里跑 MuJoCo 仿真。"
+    },
+    "way_motors": {"en": "Motor library", "zh": "电机库"},
+    "way_motors_p": {
+      "en": "Every motor of the library at one scale. Filter and sort them, and see the dimensions and the data-sheet values of each.",
+      "zh": "库里的电机按同一比例排开，可以筛选和排序，每款都有尺寸图和数据手册的数值。"
+    },
+    "way_docs": {"en": "Documentation", "zh": "文档"},
+    "way_docs_p": {
+      "en": "Robot files, motors, links, outputs, the Python interface and Autodesk Fusion, in English and Chinese.",
+      "zh": "机器人文件、电机、连杆、输出、Python 接口和 Autodesk Fusion，中英文各一份。"
+    },
+    "way_code": {"en": "Source code", "zh": "源代码"},
+    "way_code_p": {"en": "The repository on GitHub. The licence is MIT or Apache-2.0, at your choice.", "zh": "GitHub 上的仓库，MIT 与 Apache-2.0 双协议。"},
+    "way_agents": {"en": "For coding agents", "zh": "给编程智能体"},
+    "way_agents_p": {
+      "en": "The documentation as llms.txt. The command bones mcp starts an MCP server that builds and searches robots.",
+      "zh": "文档的 llms.txt。命令 bones mcp 启动一个 MCP 服务器，可以生成和检索机器人。"
+    },
+
+    "show_h": {"en": "Described with Bones: ASimpleDog", "zh": "用 Bones 描述的机器人：ASimpleDog"},
+    "show_p": {
+      "en": "ASimpleDog is a quadruped with 16 RobStride RS06 motors, four on each leg. The robot at the top of this page is its robot file, asimpledog.yaml.",
+      "zh": "ASimpleDog 是一台四足机器人，每条腿四台 RobStride RS06，一共 16 台。本页顶部的机器人就是它的机器人文件 asimpledog.yaml。"
+    },
+    "show_link": {"en": "ASimpleDog project page", "zh": "ASimpleDog 项目主页"},
+
+    "paper_h": {"en": "Paper", "zh": "论文"},
+    "paper_link": {"en": "Read the paper", "zh": "看论文"},
+
+    "inst_h": {"en": "Install", "zh": "安装"},
+    "inst_p": {"en": "You need Python 3.11 or later and uv. The last command opens the builder on your computer, where every value can be changed.", "zh": "需要 Python 3.11 或更高版本，以及 uv。最后一条命令在本机打开 Builder，所有数值都可以改。"},
+    "licence": {"en": "MIT or Apache-2.0", "zh": "MIT 或 Apache-2.0"}
+  }
+}
