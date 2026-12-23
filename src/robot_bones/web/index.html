@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title data-en="Bones: parametric robot generator">Bones 参数化机器人生成器</title>
+<meta name="description" content="Bones builder：选一台机器人，改尺寸和电机，在浏览器里看三维模型，跑 MuJoCo 仿真。Bones builder: pick a robot, change its dimensions and motors, view it in 3D and run a MuJoCo simulation in the browser.">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="alternate icon" href="favicon.png" type="image/png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <header class="bar">
+    <div class="brand"><svg class="mark" viewBox="0 0 128 128" aria-hidden="true"><path fill="currentColor" d="M48.9 41.8L67.29 55.59A22 22 0 0 1 75.09 45.19L56.7 31.4ZM50.65 110.54L77.96 82.58A22 22 0 0 1 68.66 73.49L41.35 101.46Z"/><circle cx="40" cy="27" r="16" fill="none" stroke="currentColor" stroke-width="12"/><circle cx="46" cy="106" r="13" fill="currentColor"/><circle cx="88" cy="63" r="17" fill="var(--signal)"/></svg><b>Bones</b><span data-en="parametric robot generator">参数化机器人生成器</span></div>
+    <nav class="modes" role="tablist" aria-label="视图" data-en-aria-label="Views">
+      <button data-mode="edit" role="tab" data-en="Edit">编辑</button>
+      <button data-mode="lineup" role="tab" data-en="Lineup">阵容</button>
+      <button data-mode="variations" role="tab" data-en="Variants">变体</button>
+    </nav>
+    <button class="tourbtn" id="btn-tour" aria-pressed="false" title="页面自己把各项功能演示一遍，约两分钟，随时可以暂停或退出" data-en-title="The page shows its features in turn, in about two minutes. You can pause or leave at any time." data-en="Tour">导览</button>
+    <a class="pagelink" href="motors.html" data-en="Motor library">电机库</a>
+    <div class="actions">
+      <span class="status" id="status"></span>
+      <div class="menu live" id="export-menu">
+        <button id="btn-export" aria-haspopup="menu" aria-expanded="false" aria-controls="export-list" data-en="Export">导出</button>
+        <div class="menu-list" id="export-list" role="menu" hidden>
+          <button id="btn-shot" role="menuitem" data-en="Screenshot (PNG)">截图（PNG）</button>
+          <button id="btn-mjcf" role="menuitem">MJCF</button>
+          <button id="btn-urdf" role="menuitem">URDF</button>
+          <button id="btn-yaml" role="menuitem">YAML</button>
+          <button id="btn-save" role="menuitem" class="sep" data-en="Save robot file">保存到规格文件</button>
+        </div>
+      </div>
+      <button id="btn-studio" class="primary live" data-en="Open in MuJoCo Studio">在 MuJoCo Studio 打开</button>
+      <button id="btn-lang" class="lang" lang="en" title="English" aria-label="English">EN</button>
+    </div>
+  </header>
+  <aside class="shelf" id="shelf" aria-label="机器人列表" data-en-aria-label="Robots">
+    <div class="fold-head"><button class="fold" id="shelf-fold" aria-controls="shelf-list" aria-expanded="false"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M7.8 1.8 3.6 6l4.2 4.2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button><b data-en="Robots">机器人</b></div>
+    <div class="shelf-list" id="shelf-list"></div>
+  </aside>
+  <main class="stage">
+    <div id="view"></div>
+    <div class="legend" id="legend">
+      <span><i style="background:var(--blue)"></i><span data-en="Mounting face centre (design datum)">安装面中心（设计基准）</span></span>
+      <span><i style="background:#e54728"></i><span data-en="Output flange centre">输出法兰外侧圆心</span></span>
+      <span><i style="background:#7e8792"></i><span data-en="Back centre">背面中心</span></span>
+    </div>
+    <button class="simbtn" id="btn-sim" aria-pressed="false" data-en="Run physics">运行物理仿真</button>
+    <div class="titleblock" id="titleblock"></div>
+    <figure class="pip" id="pip" hidden><figcaption id="pip-cap"></figcaption></figure>
+    <div class="tip" id="tip" hidden></div>
+    <div class="banner" id="banner" hidden></div>
+    <div class="tourbar" id="tourbar" role="region" aria-label="导览" data-en-aria-label="Tour" hidden>
+      <div class="tb-head"><b id="tour-title"></b><span id="tour-n"></span><button id="tour-prev" data-en="Back">上一站</button><button id="tour-pause" data-en="Pause">暂停</button><button id="tour-next" data-en="Next">下一站</button><button id="tour-exit" data-en="Leave tour">退出导览</button></div>
+      <p id="tour-text" aria-live="polite"></p>
+    </div>
+  </main>
+  <aside class="panel" aria-label="参数面板" data-en-aria-label="Parameters">
+    <div class="fold-head"><button class="fold right" id="panel-fold" aria-controls="panel" aria-expanded="true"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M7.8 1.8 3.6 6l4.2 4.2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button><nav class="tabs" id="tabs" role="tablist"></nav></div>
+    <div class="panel-body" id="panel"></div>
+  </aside>
+</div>
+<div class="toast" id="toast" hidden></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>
