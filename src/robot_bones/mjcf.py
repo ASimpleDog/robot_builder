@@ -1,11 +1,20 @@
 """Resolved robot tree -> MuJoCo model (MjSpec, MuJoCo >= 4.2).
 
 Geom groups
-  0  feet, floor and terrain (the only colliding geoms)
+  0  feet, floor and terrain
   1  motors (stator, back, flange, adapter, markers)
   2  link shells (plates, rods, balls, body box)
   3  vendor appearance meshes ("skin"), hidden by default in MuJoCo viewers
   4  accessories (phone, ...)
+
+Contact
+  The contact shapes are the shapes that are drawn: the cylinders of each motor, the rods and plates of each link,
+  the trunk, the feet and the body of the phone. The feet collide with everything. The others touch the floor and
+  the terrain and pass through each other (see ``C_GROUND``). ``contype`` and ``conaffinity`` of a geom say which
+  it is: 1 and 1 for a foot, 2 and 0 for a shape that touches the ground only, 0 and 0 for a picture.
+  Pictures only (see ``NO_CONTACT_ROLES``): the glass ball that the link style ``bone`` draws around a motor, the
+  marks on a motor (cable outlet, the two direction marks), the lenses of the phone, a skin, and the output flange
+  of a motor that carries an adapter disc, which lies between the motor body and the wider disc.
 """
 
 from __future__ import annotations
@@ -22,9 +31,12 @@ from .spec import Robot
 MM = 1e-3
 G_COLLIDE, G_MOTOR, G_LINK, G_SKIN, G_ACC = 0, 1, 2, 3, 4
 # Collision bits. C_ALL: feet, floor, terrain (and every link shape with collide_links). C_GROUND: a shape that
-# touches only the floor and the terrain, so that a robot that falls over lies on the ground instead of sinking
-# through it, while its parts still pass through each other. Floor and terrain accept both.
+# touches only the floor and the terrain: a knee or the trunk meets the ground and a step, while the parts of the
+# robot still pass through each other. Floor and terrain accept both.
 C_ALL, C_GROUND = 1, 2
+# Roles of shapes that are drawn and never touch anything: the glass ball around a motor (link style ``bone``), the
+# cable outlet and the direction marks of a motor, the lenses of the phone.
+NO_CONTACT_ROLES = frozenset({"ball", "outlet", "marker", "lens"})
 _GEOM = {
     "box": mujoco.mjtGeom.mjGEOM_BOX,
     "sphere": mujoco.mjtGeom.mjGEOM_SPHERE,
@@ -55,6 +67,8 @@ class Build:
     owners: dict = field(default_factory=dict)  # geom name -> joint/link that owns it
     base_height: float = 0.0
     info: dict = field(default_factory=dict)
+    # names of shapes that are drawn, would touch the floor in the home pose, and are left out of contact for that
+    below_feet: tuple = ()
 
     def xml(self) -> str:
         return self.spec.to_xml()
@@ -87,7 +101,12 @@ class _Builder:
         self.terrain = terrain
         self.roles, self.owners = {}, {}
         self.collide_links = bool(robot.options.get("collide_links"))
-        self.ground_contact = bool(floating) and bool(robot.options.get("ground_contact", True))
+        # A robot on a fixed base has no contact shapes. The answer comes from the robot file and not from
+        # ``floating``: a model built with its base held, as the viewer builds it, says which shapes collide in
+        # the model that is exported.
+        self.ground_contact = bool(robot.options.get("floating", True)) and bool(
+            robot.options.get("ground_contact", True)
+        )
         self.no_ground = no_ground  # names of shapes left out of ground contact (see build)
         s = mujoco.MjSpec()
         s.modelname = robot.name
@@ -101,15 +120,17 @@ class _Builder:
         self.touch = []
 
     # -- helpers --
-    def geom(self, body, p, owner, group, collide=False, ground=True):
+    def geom(self, body, p, owner, group, collide=False, picture=False):
         name = f"{owner}_{p['tag']}"
         n, i = name, 1
         while n in self.roles:
             i += 1
             n = f"{name}{i}"
-        if collide:
+        if picture or p["role"] in NO_CONTACT_ROLES:
+            ct, ca = 0, 0
+        elif collide:
             ct, ca = C_ALL, C_ALL
-        elif self.ground_contact and ground and group in (G_LINK, G_MOTOR) and n not in self.no_ground:
+        elif self.ground_contact and n not in self.no_ground:
             ct, ca = C_GROUND, 0
         else:
             ct, ca = 0, 0
@@ -161,9 +182,7 @@ class _Builder:
         if self.mass_model and link.com is not None:
             prims = recentred(prims, link.com)  # the link says where its own mass is centred
         for p in prims:
-            # a link with a foot touches the ground with that foot only, so walking is the same with and without
-            # ground contact
-            self.geom(body, p, link.name, G_LINK, collide=self.collide_links, ground=link.foot is None)
+            self.geom(body, p, link.name, G_LINK, collide=self.collide_links)
         if self.inertials and link.name in self.inertials:
             mass, ipos, iquat, inertia = self.inertials[link.name]
             body.explicitinertial = True
@@ -242,8 +261,9 @@ class _Builder:
                 if j.range is not None:
                     a.ctrllimited = True
                     a.ctrlrange = [math.radians(j.range[0]), math.radians(j.range[1])]
+            covered = float(m.geometry["h_adapter"]) > 0  # the flange lies under the adapter disc
             for p in rotor_prims(j):
-                self.geom(child, p, j.name, G_MOTOR, ground=j.child.foot is None)
+                self.geom(child, p, j.name, G_MOTOR, picture=covered and p["role"] == "flange")
             self.site(child, f"{j.name}_out", j.face_in_child - j.z * m.geometry["h_adapter"], [0.95, 0.26, 0.21, 1])
             self.link(child, j.child)
 
@@ -428,7 +448,16 @@ def build(
         "base_height": z,
         "nbody": int(model.nbody - 1),
     }
-    return Build(robot=robot, spec=b.s, model=model, roles=b.roles, owners=b.owners, base_height=z, info=info)
+    return Build(
+        robot=robot,
+        spec=b.s,
+        model=model,
+        roles=b.roles,
+        owners=b.owners,
+        base_height=z,
+        info=info,
+        below_feet=tuple(sorted(skip)),
+    )
 
 
 def keypoints(build_: Build, qpos=None) -> dict:

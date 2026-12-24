@@ -148,7 +148,7 @@ def articulation_cfg(variant=0, usd_dir=None, clearance=0.02) -> ArticulationCfg
             root_link_name=BASE_BODY_NAME,
             merge_fixed_joints=True,          # the massless foot and IMU frames fold into their parent links
             collider_type="convex_hull",
-            self_collision=False,             # only the foot spheres carry collision shapes
+            self_collision=False,             # motors and rods of one robot pass through each other, as in the MJCF
             activate_contact_sensors=True,
             rigid_props=sim_utils.RigidBodyPropertiesCfg(
                 disable_gravity=False,

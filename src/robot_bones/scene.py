@@ -93,6 +93,8 @@ def scene_from_build(b: Build) -> dict:
                 "group": int(m.geom_group[g]),
                 "role": b.roles.get(name, ""),
                 "owner": b.owners.get(name, ""),
+                # 0: a picture only; 1: collides with everything; 2: touches the floor and the terrain (see mjcf)
+                "contact": int(m.geom_contype[g]) | int(m.geom_conaffinity[g]),
             }
         )
     sites = []

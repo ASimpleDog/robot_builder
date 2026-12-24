@@ -40,6 +40,7 @@ from .spec import SpecError, library_dirs
 
 MM = 1e-3
 G_ACC = 4
+C_GROUND = 2  # mjcf.C_GROUND: touches the floor and the terrain only
 PHONES_KIND = "phones"
 
 # What the iMuninn file does not carry, from Apple's technical specifications: the weight, and the 35 mm equivalent
@@ -193,7 +194,9 @@ def add_mount(builder, body, link, mnt: dict):
     def register(tag, role):
         builder.roles[f"{name}_{tag}"] = role
         builder.owners[f"{name}_{tag}"] = name
-        return dict(name=f"{name}_{tag}", group=G_ACC, contype=0, conaffinity=0)
+        # the body, like the motors and the links: touches the floor and the terrain, passes through the robot
+        solid = role == "phone" and builder.ground_contact and f"{name}_{tag}" not in builder.no_ground
+        return dict(name=f"{name}_{tag}", group=G_ACC, contype=C_GROUND if solid else 0, conaffinity=0)
 
     for tag, centre, half, rgba in ph.boxes:
         body.add_geom(

@@ -736,16 +736,13 @@ def _lowest_point(m, d, g):
     return centre - m.geom_rbound[g]
 
 
-def test_ground_contact_can_be_switched_off_and_stays_out_of_urdf(tmp_path):
+def test_ground_contact_can_be_switched_off(tmp_path):
     from robot_bones.urdf import to_urdf
 
     on = build(resolve(load_spec("asimpledog")), scene=False)
     off = build(resolve(load_spec("asimpledog"), options={"ground_contact": False}), scene=False)
-    assert (on.model.geom_contype == 2).sum() > 100 and (off.model.geom_contype == 2).sum() == 0
-    # a link that carries a foot touches the ground with the foot alone
-    shank = on.model.body("FL_shank").id
-    assert not any(on.model.geom_contype[g] == 2 for g in range(on.model.ngeom) if on.model.geom_bodyid[g] == shank)
-    # the URDF keeps the foot spheres as its only collision shapes, as before
-    assert to_urdf(on).count("<collision") == to_urdf(off).count("<collision") == 4
+    assert (on.model.geom_contype == 2).sum() == 78 and (off.model.geom_contype == 2).sum() == 0
+    # without it the feet are the only collision shapes, in the URDF too
+    assert to_urdf(off).count("<collision") == 4 < to_urdf(on).count("<collision")
     # a fixed base has no shapes that touch the ground
     assert (build(resolve(load_spec("ur5e")), scene=False).model.geom_contype == 2).sum() == 0

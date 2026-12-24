@@ -112,7 +112,10 @@ def to_urdf(b: Build, frames: bool = True) -> str:
         for g in range(m.ngeom):
             if m.geom_bodyid[g] != i:
                 continue
-            solid = bool((m.geom_contype[g] | m.geom_conaffinity[g]) & 1)  # not the ground-only shapes (mjcf.C_GROUND)
+            # A shape that touches anything in the MJCF is a collision shape here. URDF has no way to say that a
+            # shape meets the ground and not the robot's other parts (mjcf.C_GROUND): turn self-collision off in
+            # the simulator that loads the file.
+            solid = bool(m.geom_contype[g] | m.geom_conaffinity[g])
             rgba = tuple(round(float(x), 3) for x in m.geom_rgba[g])
             for k, (geo, p, R) in enumerate(_shapes(m, g, shift[i])):
                 gn = f"{name(G, g) or f'geom{g}'}{'' if k == 0 else f'_{k}'}"
