@@ -709,6 +709,47 @@ class Builder:
             jo.deleteMe()
         raise BuildError(f"{name}: the parts do not meet the way the part list says")
 
+    @staticmethod
+    def _frame_matches(m, frame):
+        """Whether the matrix ``m`` (in its component) is the frame of the part list: origin (mm), x and z axes."""
+        o, x, _, z = m.getAsCoordinateSystem()
+        if max(abs(a - b) for a, b in zip(x.asArray(), frame["x"], strict=False)) > 1e-6:
+            return False
+        if max(abs(a - b) for a, b in zip(z.asArray(), frame["z"], strict=False)) > 1e-6:
+            return False
+        return max(abs(a * 10.0 - p["value"]) for a, p in zip(o.asArray(), frame["pos"], strict=False)) < TOL_MM
+
+    def _reference(self, comp, frame):
+        """A joint origin that marks one frame of the part list in its link, under the frame's name. It carries no
+        joint. Like the origins of the joints it is measured after it is made and made again if it faces another
+        way. Only the frames the part list marks ``show`` have their light bulb on."""
+        for flip, turn in ((False, False), (False, True), (True, False), (True, True)):
+            jo = self._origin(comp, frame["name"], frame, flip, turn)
+            if self._frame_matches(jo.transform, frame):
+                jo.isLightBulbOn = bool(frame.get("show"))
+                return jo
+            jo.deleteMe()
+        raise BuildError(
+            "{}: the frame {} does not come out the way the part list says".format(comp.name, frame["name"])
+        )
+
+    def frames(self, deadline=None):
+        """The frames of every link as joint origins, named as in the MJCF (see ``plan._frames``). Returns False
+        if ``deadline`` (a time) passed before all of them were made; a later call makes the rest."""
+        for link in self.plan["links"]:
+            comp = None
+            for frame in link.get("frames", ()):
+                comp = comp or self.occurrence("link:" + link["name"]).component
+                if comp.jointOrigins.itemByName(frame["name"]) is None:
+                    self._reference(comp, frame)
+            if deadline is not None and time.time() > deadline:
+                return all(
+                    self.occurrence("link:" + k["name"]).component.jointOrigins.itemByName(f["name"]) is not None
+                    for k in self.plan["links"]
+                    for f in k.get("frames", ())
+                )
+        return True
+
     def base(self):
         key = "link:" + self.plan["base"]
         occ = self.occurrence(key)
@@ -803,11 +844,22 @@ class Builder:
         self.log(f"configurations: {top.rows.count} rows, {top.columns.count} columns")
 
     def tidy(self):
-        """Hide the joint glyphs and the joint origins: with one motor per joint they cover the model. They stay in
-        the browser, where each folder's eye brings them back."""
+        """Hide the joint glyphs and the joint origins that carry the joints: with one motor per joint they cover
+        the model. Of the frames, the ones the part list marks ``show`` stay in view (the base and the feet). The
+        rest stay in the browser, under Joint Origins of their link, where the eye of each brings it back."""
         self.root.isJointsFolderLightBulbOn = False
         for i in range(self.design.allComponents.count):
             self.design.allComponents.item(i).isJointOriginsFolderLightBulbOn = False
+        for link in self.plan["links"]:
+            names = {f["name"] for f in link.get("frames", ())}
+            if not names:
+                continue
+            comp = self.occurrence("link:" + link["name"]).component
+            for i in range(comp.jointOrigins.count):
+                jo = comp.jointOrigins.item(i)
+                if jo.name not in names:
+                    jo.isLightBulbOn = False  # drive and mount_<joint>: the origins the joints sit on
+            comp.isJointOriginsFolderLightBulbOn = True
 
     # -- the whole build ----------------------------------------------------------------------------------------
     def run(self, budget_s=None, configurations=True, step=None):
@@ -829,6 +881,9 @@ class Builder:
                 if left:
                     self.log(f"stopped after {time.time() - t0:.0f} s, {left} joints left")
                     return False
+        if not self.frames(None if budget_s is None else t0 + budget_s):
+            self.log(f"stopped after {time.time() - t0:.0f} s, frames left")
+            return False
         self.verify()
         self.tidy()
         if configurations and len(self.plan["configurations"]) > 1:
@@ -875,9 +930,60 @@ def keypoints(design=None):
     return out
 
 
+def frames(plan, design=None):
+    """Where every frame of the part list is now, in the root component: ``{name: [origin (mm), x axis, z axis]}``
+    as nine numbers, read from the joint origins of that name in the links."""
+    design = design or adsk.fusion.Design.cast(adsk.core.Application.get().activeProduct)
+    root = design.rootComponent
+    wanted = {link["name"]: [f["name"] for f in link.get("frames", ())] for link in plan["links"]}
+    out = {}
+    for i in range(root.occurrences.count):
+        occ = root.occurrences.item(i)
+        a = occ.attributes.itemByName(GROUP, "part")
+        if a is None:
+            continue
+        kind, _, name = a.value.partition(":")
+        if kind != "link":
+            continue
+        t = occ.transform2
+        for fname in wanted.get(name, ()):
+            jo = occ.component.jointOrigins.itemByName(fname)
+            if jo is None:
+                continue
+            m = jo.transform.copy()
+            m.transformBy(t)
+            o, x, _, z = m.getAsCoordinateSystem()
+            out[fname] = [round(c * 10.0, 5) for c in o.asArray()] + [round(c, 9) for c in x.asArray() + z.asArray()]
+    return out
+
+
+def _frames_apart(got, want):
+    """Largest distance between the origins (mm) and largest angle between the axes (degrees) of two sets of
+    frames, each with the frame it belongs to, and the names of the frames ``got`` lacks."""
+    far, where, turn, turned = 0.0, "", 0.0, ""
+    missing = [n for n in want if n not in got]
+    for n, w in want.items():
+        if n not in got:
+            continue
+        g = got[n]
+        dist = math.dist(g[:3], w[:3])
+        if dist > far:
+            far, where = dist, n
+        for k in (3, 6):
+            (a, b, c), (d, e, f) = g[k : k + 3], w[k : k + 3]
+            # from the cross product too: near 0 degrees the arc cosine of the dot product alone loses half the digits
+            cross = math.hypot(b * f - c * e, c * d - a * f, a * e - b * d)
+            angle = math.degrees(math.atan2(cross, a * d + b * e + c * f))
+            if angle > turn:
+                turn, turned = angle, n
+    return far, where, turn, turned, missing
+
+
 def check(plan, design=None, log=print):
-    """Activate every configuration row in turn and compare the key points with the part list's.
-    Returns ``{row: [largest distance in mm, the point it belongs to]}``."""
+    """Activate every configuration row in turn and compare the key points and the frames with the part list's.
+    Returns ``{row: [largest distance of a key point in mm, the point it belongs to, key points found, key points
+    missing]}``; where the part list has frames, three more entries follow: frames found, the largest distance of
+    a frame's origin in mm and the largest angle of a frame's axis in degrees."""
     design = design or adsk.fusion.Design.cast(adsk.core.Application.get().activeProduct)
     result = {}
     top = design.configurationTopTable if design.isConfiguredDesign else None
@@ -903,6 +1009,14 @@ def check(plan, design=None, log=print):
         result[c["name"]] = [round(worst, 5), where, len(c["expect"]) - len(missing), missing]
         found = len(c["expect"]) - len(missing)
         tail = f", missing {missing}" if missing else ""
+        if c.get("frames"):
+            far, at, turn, turned, lacking = _frames_apart(frames(plan, design), c["frames"])
+            result[c["name"]] += [len(c["frames"]) - len(lacking), round(far, 5), round(turn, 5)]
+            tail += "; {} frames, largest distance {:.5f} mm ({}), largest angle {:.5f} deg{}".format(
+                len(c["frames"]) - len(lacking), far, at, turn, f" ({turned})" if turned else ""
+            )
+            if lacking:
+                tail += f", missing {lacking}"
         log(f"{c['name']:<24s} {found} points, largest distance {worst:.5f} mm ({where}){tail}")
     if top is not None:
         top.rows.item(0).activate()

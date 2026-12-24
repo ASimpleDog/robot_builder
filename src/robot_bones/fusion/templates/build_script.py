@@ -59,6 +59,10 @@ def main(show=True):
         result = builder.check(plan, log=lines.append)
         worst = max((r[0] for r in result.values()), default=0.0)
         lines.append(f"key points: largest distance from MuJoCo {worst:.5f} mm over {len(result)} configuration rows")
+        framed = [r for r in result.values() if len(r) > 4]
+        if framed:
+            count, far, turn = min(r[4] for r in framed), max(r[5] for r in framed), max(r[6] for r in framed)
+            lines.append(f"frames: {count} in each row, largest distance {far:.5f} mm, largest angle {turn:.5f} deg")
         app.activeViewport.fit()
     else:
         lines.append("The build is not finished. Run the script again to go on.")

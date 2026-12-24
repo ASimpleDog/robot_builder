@@ -10,6 +10,10 @@ plain numbers.
 
 A rod that MuJoCo gets as a chain of capsules (an arc for a ``bulge``, the L or Z of the ``bent`` style) goes to
 Fusion as one swept body: its path is written here as points with expressions, see ``_arc`` and ``_poly``.
+
+Each link also lists its frames, under the names the MJCF uses: the link's own frame (the MuJoCo body), the three
+key points of each motor (``<joint>_mount``, ``<joint>_out``, ``<joint>_back``, with the motor's axes), the foot and,
+on the base, ``imu``. Every configuration row says where each frame is in that pose.
 """
 
 from __future__ import annotations
@@ -192,8 +196,30 @@ def _snapshot(robot: Robot) -> dict:
             )
         if link.foot is not None:
             d["foot"] = {"pos": np.asarray(link.foot["pos"], float), "r": float(link.foot["r"])}
+        d["frames"] = _frames(robot, link)
         snap["links"].append(d)
     return snap
+
+
+def _frames(robot: Robot, link) -> list:
+    """The frames of one link, in the link's frame, named as in the MJCF: the link itself (the MuJoCo body), the
+    output face of the motor that drives it, the mounting face and the back of each motor it carries, its foot,
+    and ``imu`` on the base. A motor frame has the motor's axes: z along the axis, x towards the cable outlet."""
+    eye, zero = np.eye(3), np.zeros(3)
+    frames = [{"joint": link.name, "pos": zero.copy(), "R": eye.copy()}]
+    if link is robot.base:
+        frames.append({"joint": "imu", "pos": zero.copy(), "R": eye.copy()})
+    j = link.driven_by
+    if j is not None:
+        out = np.asarray(j.face_in_child - j.z * j.motor.geometry["h_adapter"], float)
+        frames.append({"joint": f"{j.name}_out", "pos": out, "R": np.column_stack([j.x, j.y, j.z])})
+    for c in link.joints:
+        R = np.column_stack([c.x, c.y, c.z])
+        frames.append({"joint": f"{c.name}_mount", "pos": np.asarray(c.p_mount, float), "R": R.copy()})
+        frames.append({"joint": f"{c.name}_back", "pos": np.asarray(c.p_back, float), "R": R.copy()})
+    if link.foot is not None:
+        frames.append({"joint": f"{link.name}_foot", "pos": np.asarray(link.foot["pos"], float), "R": eye.copy()})
+    return frames
 
 
 def _flatten(o, out: list):
@@ -651,6 +677,34 @@ def expected_keypoints(robot: Robot, pose: dict) -> dict:
     return out
 
 
+def expected_frames(robot: Robot, pose: dict, links: list) -> dict:
+    """Where MuJoCo puts every frame of ``links`` (the part list's links) with the joints at ``pose`` (degrees):
+    ``{name: [origin (mm), x axis, z axis]}`` as nine numbers, in the base link's frame."""
+    import mujoco
+
+    from ..mjcf import build
+
+    b = build(robot, scene=False)
+    m = b.model
+    d = mujoco.MjData(m)
+    d.qpos[:] = m.qpos0
+    for j in robot.joints():
+        if j.locked is None:
+            d.qpos[m.joint(j.name).qposadr[0]] = math.radians(pose[f"q_{j.name}"])
+    mujoco.mj_forward(m, d)
+    Rb, pb = d.xmat[1].reshape(3, 3), d.xpos[1]  # the base link is the first body after the world
+    out = {}
+    for link in links:
+        bid = m.body(link["name"]).id
+        R, p = Rb.T @ d.xmat[bid].reshape(3, 3), Rb.T @ (d.xpos[bid] - pb) * 1e3
+        for f in link["frames"]:
+            origin = p + R @ np.array([v["value"] for v in f["pos"]])
+            out[f["name"]] = [round(float(v), 5) for v in origin] + [
+                round(float(v), 9) for axis in (f["x"], f["z"]) for v in R @ np.array(axis)
+            ]
+    return out
+
+
 def fusion_plan(
     spec: dict,
     *,
@@ -740,7 +794,14 @@ def fusion_plan(
             "mounts": [_frame(w, mnt, warnings, f"{t['name']}: {mnt['joint']}") for mnt in t["mounts"]],
             "solids": [s for s in (_solid(w, p, names, warnings, t["name"]) for p in t["solids"]) if s],
             "points": {},
+            "frames": [],
         }
+        for f in t["frames"]:
+            frame = _frame(w, f, warnings, f"{t['name']}: frame {f['joint']}")
+            frame["name"] = frame.pop("joint")
+            # in view after the build: the base and the feet; the others are one click away in the browser
+            frame["show"] = frame["name"] == robot.base.name or frame["name"].endswith("_foot")
+            d["frames"].append(frame)
         if t["foot"]:
             d["points"]["foot"] = w.vec(t["foot"]["pos"])
             d["solids"].append(
@@ -795,6 +856,7 @@ def fusion_plan(
         todo.append((c, r))
     for c, r in todo:
         c["expect"] = expected_keypoints(r, c["q"])
+        c["frames"] = expected_frames(r, c["q"], links)
 
     return {
         "schema": SCHEMA,

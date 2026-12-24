@@ -30,6 +30,9 @@ CHANGES = {
 MOTOR_CHANGES = {"rs06": {"h_body": 44.0, "d_flange": 61.0}}
 
 
+LEGS = ("FL", "FR", "RL", "RR")
+
+
 def fx_eval(expr: str, values: dict) -> float:
     """Evaluate a Fusion parameter expression with plain numbers (mm, deg, kg)."""
     e = re.sub(r"(?<![A-Za-z_0-9.])(\d+(?:\.\d+)?(?:e[+-]?\d+)?)\s*(?:mm|deg|kg)\b", r"\1", expr)
@@ -132,6 +135,41 @@ def test_rods_have_round_ends_like_the_capsules_of_mujoco():
     # the two pieces of a rod with a corner end in the same point, so their balls there are one ball
     assert [c["value"] for c in first["p1"]] == pytest.approx([c["value"] for c in second["p0"]])
     assert first["r"] == second["r"]
+
+
+def test_the_part_list_names_the_frames_of_the_mjcf():
+    """Each link lists its frames under the names the MJCF uses, and each row says where they are in that pose:
+    the links (MuJoCo bodies), the three key points of every motor, the feet and the IMU."""
+    import mujoco
+
+    from robot_bones import build
+
+    spec = load_spec("asimpledog")
+    plan = fusion_plan(spec, presets=False, variants={"twisted": {"hip_rotation": 30}})
+    assert plan["numeric"] == 0 and plan["warnings"] == []
+    frames = {f["name"]: (link["name"], f) for link in plan["links"] for f in link["frames"]}
+    assert len(frames) == 17 + 1 + 16 * 3 + 4
+    assert frames["imu"][0] == "trunk" and frames["FL_hfe_mount"][0] == "trunk" and frames["FL_hfe_back"][0] == "trunk"
+    assert frames["FL_hfe_out"][0] == "FL_pitch_link" and frames["FL_shank_foot"][0] == "FL_shank"
+    assert frames["FL_hfe_mount"][1]["z"] == [0, 1, 0] and frames["FL_hfe_mount"][1]["x"] == [1, 0, 0]  # the motor
+    assert [f["name"] for _, f in frames.values() if f["show"]] == ["trunk", *(f"{leg}_shank_foot" for leg in LEGS)]
+    for row, overrides in (("home", {}), ("twisted", {"hip_rotation": 30})):
+        c = next(c for c in plan["configurations"] if c["name"] == row)
+        assert set(c["frames"]) == set(frames)
+        for name, point in c["expect"].items():  # a key point and the frame of its name are one point
+            assert c["frames"][name][:3] == pytest.approx(point, abs=1e-4), name
+        b = build(resolve(spec, overrides=overrides), scene=False)
+        d = mujoco.MjData(b.model)
+        d.qpos[:] = b.home_qpos()
+        mujoco.mj_forward(b.model, d)
+        trunk = d.body("trunk")
+        for body in ("FL_thigh", "RR_shank", "trunk"):
+            R = trunk.xmat.reshape(3, 3).T @ d.body(body).xmat.reshape(3, 3)
+            got = c["frames"][body]
+            assert got[:3] == pytest.approx((d.body(body).xpos - trunk.xpos) * 1e3, abs=1e-4)
+            assert got[3:6] == pytest.approx(R[:, 0], abs=1e-8) and got[6:] == pytest.approx(R[:, 2], abs=1e-8)
+        site = (d.site("imu").xpos - trunk.xpos) * 1e3
+        assert c["frames"]["imu"][:3] == pytest.approx(site, abs=1e-6)
 
 
 def test_a_bent_rod_goes_to_fusion_as_one_path():
