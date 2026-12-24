@@ -1,12 +1,29 @@
 # Autodesk Fusion
 
 The package builds a robot in Fusion as a parametric design, and it reads the values of a design back.
+
+The robot file is the source. The MJCF for learning and the design in Fusion are both written from it.
+After each build, the key points and the frames in Fusion are compared with MuJoCo.
+
+## From a robot file to a design
+
+1. Write the script folder. The robot is a name of the library or the path of a [robot file](robot-files.md):
+
+   ```bash
+   bones to-fusion asimpledog -o fusion
+   ```
+
+2. In Fusion, open **Utilities > Add-Ins > Scripts and Add-Ins**, select **+**, then **Script or add-in from device**, and select the folder `fusion/asimpledog_build`.
+3. Run the script. It builds the robot in a new design and shows the largest distance from MuJoCo.
+
+![asimpledog in Fusion at four stages of the build](../../img/fusion-build.jpg)
+
+The picture shows `asimpledog` in Fusion 2707: the trunk, the first leg, three legs and the finished design. The build takes about 85 s.
+
 There are two ways to build:
 
-- an add-in in Fusion, which builds a robot from its robot file;
+- an add-in in Fusion, which builds a robot from its robot file with one command;
 - two script folders, which Fusion runs on a computer without this package.
-
-The robot file is the source. Fusion and MuJoCo both follow it.
 
 ## The add-in
 
@@ -55,7 +72,7 @@ bones to-fusion asimpledog --variants 3 -o fusion
 ```
 
 ```text
-fusion/asimpledog_build: 17 links, 16 joints, 29 parameters, 13 configuration rows
+fusion/asimpledog_build: 17 links, 16 joints, 30 parameters, 13 configuration rows
 fusion/robot_export: writes a design's parameters and key points to a file for 'from-fusion'
 ```
 
@@ -93,6 +110,7 @@ The add-in and the build script open a new design and make:
 - one user parameter for each parameter of the robot file and each motor dimension, for example `thigh_len` and `rs06_d_body`;
 - one angle parameter `q_<joint>` for each joint;
 - one component for each motor type and one for each link, with the [key points](motors.md) as construction points;
+- in each link, its [frames](#fusion-frames) as joint origins;
 - for each joint a revolute joint whose angle is `q_<joint>`;
 - one row of the Configurations table for the home pose, the zero pose, each preset and each variant.
 
@@ -108,10 +126,41 @@ A rod that bends is one swept body:
 The points and the corner radii of these rods are expressions too.
 Thus the rods follow `shank_bulge`, `shank_bulge_angle` and the lengths.
 
-At the end, the build compares each solid and each key point with the part list and shows the result:
+(fusion-frames)=
+### Frames
+
+Each link holds its frames as joint origins. A frame has the name it has in the MJCF.
+Thus a frame in Fusion and the body, site or geom of that name in MuJoCo are the same frame.
+
+| Joint origin | Frame | In the MJCF |
+| --- | --- | --- |
+| `<link>`, for example `trunk` or `FL_thigh` | The frame of the link. The frame of the base is the frame of the robot. | body |
+| `imu` | The IMU, in the base. | site |
+| `<joint>_mount` | Centre of the mounting face of the motor, in the link that carries the motor. The z axis is the motor axis and points to the output. The x axis points to the cable outlet. | site |
+| `<joint>_back` | Centre of the back of the motor, with the same axes. | site |
+| `<joint>_out` | Centre of the output face, in the link that the joint turns. | site |
+| `<link>_foot` | Centre of the foot ball, with the axes of the link. | geom |
+
+`asimpledog` has 70 frames: 17 links, the IMU, three for each of the 16 motors, and 4 feet.
+
+![The frames of the left front leg of asimpledog in Fusion, with their names](../../img/fusion-frames.jpg)
+
+After the build, the frame of the base and the frames of the feet are in view.
+The other frames are in the browser, in the folder **Joint Origins** of their link. The eye beside a frame shows it.
+
+To place a part on a frame, select the joint origin as a snap of the **Joint** command.
+The position of a frame is an expression of the user parameters, like the solids.
+
+In a design that an earlier version of the package built, run the build again. It adds the frames.
+
+### The comparison with MuJoCo
+
+At the end, the build compares each solid with the part list.
+Then it activates each configuration row and compares the key points and the frames with MuJoCo:
 
 ```text
-key points: largest distance from MuJoCo 0.00000 mm over 13 configuration rows
+key points: largest distance from MuJoCo 0.00000 mm over 10 configuration rows
+frames: 70 in each row, largest distance 0.00000 mm, largest angle 0.00000 deg
 ```
 
 The build does not save the design. Save it yourself.
@@ -151,7 +200,8 @@ A parameter in which you typed a number over a formula comes back as a fixed val
 | Robot | Result in Fusion 2707 on macOS |
 | --- | --- |
 | `motor_demo` (one RS06) | Key points agree to 0 mm. |
-| `asimpledog` | 83 s. 10 rows, 52 key points in each row, largest distance 0.00000 mm. The 28 rods have round ends in every row. Changes to a motor diameter, a flange height, a knee angle and the shank length came back correctly. |
+| `asimpledog` | 85 s. 10 rows, 52 key points and 70 frames in each row, largest distance 0.00000 mm, largest angle of a frame 0.00000°. The 28 rods have round ends in every row. Changes to a motor diameter, a flange height, a knee angle and the shank length came back correctly. |
+| `asimpledog`, built again in a design without frames | 15 s. The build added the parameter `hip_rotation` and the 70 frames. All 10 rows agree with MuJoCo as above. |
 | `asimpledog` with curved thighs and shanks | 28 s for 2 rows. 44 solids agree with the part list. The rods followed changes to `shank_bulge`, `shank_bulge_angle` and `shank_len` in Fusion. |
 | `asimpledog` in the style `bent` | 56 solids agree with the part list, largest distance of the key points 0.00000 mm. The L-shaped rods followed changes to `thigh_len`, `knee_y`, `hip_offset` and `haa_back`. |
 | A robot file that extends `asimpledog`, built by the add-in | 30 s. The part list took 0.8 s. Changes to `thigh_len` and `shank_bulge_angle` came back through **Export parameter table** and `from-fusion`. |
