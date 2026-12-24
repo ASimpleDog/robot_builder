@@ -45,6 +45,7 @@ templates:
       z: [1, 0, 0]
       motor_shift: -67.1
       range: [-49.85, 49.85]
+      damping: 1
       link:
         name: hip
         mass: 0.304
@@ -58,6 +59,7 @@ templates:
             motor_shift: 19.7 - thigh_y
             range: [-53.86, 268.72]
             init: 38.4
+            damping: 1
             link:
               name: thigh
               mass: 5.166
@@ -71,6 +73,7 @@ templates:
                   motor_shift: 36.6
                   range: [-161.57, -24.64]
                   init: -74.5
+                  damping: 1
                   link:
                     name: calf
                     mass: 0.348

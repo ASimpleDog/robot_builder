@@ -149,3 +149,18 @@ def test_import_command_takes_the_damping_option(tmp_path, monkeypatch):
     src.write_text(DAMPED, encoding="utf-8")
     assert main(["import", str(src), "damped_leg", "--no-skin", "--damping", "source"]) == 0
     assert "damping: 1.5" in (tmp_path / "home" / "robots" / "damped_leg.yaml").read_text(encoding="utf-8")
+
+
+SOURCE_DAMPING = {"go2": 2.0, "b2": 1.0, "anymal_b": 1.0, "anymal_c": 1.0, "tron1": 0.01}
+
+
+@pytest.mark.parametrize("name", [*SOURCE_DAMPING, "mini_cheetah", "spot", "g1", "ur5e"])
+def test_benchmark_robots_keep_the_joint_damping_their_sources_state(name):
+    """Five sources state a joint damping, and those robots carry it. The other four take the damping of the motors."""
+    robot = resolve(load_spec(name))
+    damping = _damping(build(robot, scene=False).model)
+    if name in SOURCE_DAMPING:
+        assert set(damping.values()) == {SOURCE_DAMPING[name]}
+    else:
+        assert all(j.damping is None for j in robot.joints())
+        assert damping == pytest.approx({j.name: j.motor.properties["damping"] for j in robot.joints()})

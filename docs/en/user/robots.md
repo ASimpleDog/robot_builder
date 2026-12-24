@@ -64,6 +64,15 @@ bones import go2.xml go2 --motor calf=rs10p
 
 The damping of a joint comes from its motor. With `--damping source` each joint keeps the damping of the source joint,
 written as `damping` on the joint in the robot file. A joint without damping in the source gets `damping: 0`.
+Five of the benchmark robots are imported this way. Their source models state a joint damping:
+
+| Robot | Joint damping in N·m·s/rad |
+| --- | --- |
+| `go2` | 2 |
+| `b2`, `anymal_b`, `anymal_c` | 1 |
+| `tron1` | 0.01 |
+
+The sources of `mini_cheetah`, `spot`, `g1` and `ur5e` have no damping on their joints. These four take the damping of their motors.
 
 ```bash
 bones import go2.xml go2 --motor calf=rs10p --damping source

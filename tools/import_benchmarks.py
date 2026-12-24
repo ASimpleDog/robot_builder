@@ -7,10 +7,9 @@ The vendor files are not part of this repository. Clone these repositories into 
     https://github.com/limxdynamics/robot-description
     https://github.com/Improbable-AI/rapid-locomotion-rl
 
-Then run:  python tools/import_benchmarks.py <that folder> [-v] [--damping source] [--no-skin] [name ...]
+Then run:  python tools/import_benchmarks.py <that folder> [-v] [--no-skin] [name ...]
 
 With -v every link is listed with its mass, how far its centre of mass is from the source's, and where its motor sits.
---damping source gives each joint the damping of the source joint instead of the damping of its motor.
 --no-skin leaves the skin packs as they are. The files go to the robot library, or to $BONES_HOME if that is set.
 """
 
@@ -23,9 +22,12 @@ from robot_bones.importer import import_model  # noqa: E402
 MEN = "mujoco_menagerie"
 BSD = "BSD-3-Clause"
 ANYMAL_STAND = {"F_HFE": 23, "F_KFE": -46, "H_HFE": -23, "H_KFE": 46}  # the usual X stance, degrees
+# Five sources state the damping of their joints, and those robots keep it (damping="source").
+# The other four have none on the joints, and their joints take the damping of the motors.
 ROBOTS = [
     dict(
         name="go2",
+        damping="source",
         xml=f"{MEN}/unitree_go2/go2.xml",
         label="Unitree Go2",
         order=20,
@@ -44,6 +46,7 @@ ROBOTS = [
     ),
     dict(
         name="b2",
+        damping="source",
         xml="unitree_mujoco/unitree_robots/b2/b2.xml",
         label="Unitree B2",
         order=21,
@@ -55,6 +58,7 @@ ROBOTS = [
     ),
     dict(
         name="anymal_b",
+        damping="source",
         xml=f"{MEN}/anybotics_anymal_b/anymal_b.xml",
         label="ANYmal B",
         order=22,
@@ -66,6 +70,7 @@ ROBOTS = [
     ),
     dict(
         name="anymal_c",
+        damping="source",
         xml=f"{MEN}/anybotics_anymal_c/anymal_c.xml",
         label="ANYmal C",
         order=23,
@@ -106,6 +111,7 @@ ROBOTS = [
     ),
     dict(
         name="tron1",
+        damping="source",
         xml="robot-description/pointfoot/PF_TRON1A/xml/robot.xml",
         label="LimX TRON 1 (point foot)",
         order=30,
@@ -140,10 +146,6 @@ ROBOTS = [
 def main():
     root, rest = Path(sys.argv[1]), sys.argv[2:]
     extra = {}
-    if "--damping" in rest:
-        at = rest.index("--damping")
-        extra["damping"] = rest[at + 1]
-        del rest[at : at + 2]
     if "--no-skin" in rest:
         extra["skin"] = False
     verbose = "-v" in rest

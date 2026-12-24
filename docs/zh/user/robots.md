@@ -63,6 +63,15 @@ bones import go2.xml go2 --motor calf=rs10p
 
 关节的阻尼默认取自电机。加上 `--damping source`，每个关节沿用原模型里这个关节的阻尼，
 写在机器人文件关节的 `damping` 上。原模型里没有阻尼的关节写成 `damping: 0`。
+对标机器人里有五台的原模型写了关节阻尼，它们就是这样导入的：
+
+| 机器人 | 关节阻尼（N·m·s/rad） |
+| --- | --- |
+| `go2` | 2 |
+| `b2`、`anymal_b`、`anymal_c` | 1 |
+| `tron1` | 0.01 |
+
+`mini_cheetah`、`spot`、`g1`、`ur5e` 的原模型关节上没有阻尼，这四台用电机的阻尼。
 
 ```bash
 bones import go2.xml go2 --motor calf=rs10p --damping source

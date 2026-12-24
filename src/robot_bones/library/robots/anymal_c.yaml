@@ -45,6 +45,7 @@ templates:
       out: [HAA_x, HAA_y, 0]
       z: [1, 0, 0]
       range: [-41.25, 28.07]
+      damping: 1
       link:
         name: HIP
         mass: 1.572
@@ -58,6 +59,7 @@ templates:
             motor_shift: 36.2 - HFE_y
             range: [-540, 540]
             init: 23
+            damping: 1
             link:
               name: THIGH
               mass: 1.862
@@ -71,6 +73,7 @@ templates:
                   motor_shift: 6
                   range: [-540, 540]
                   init: -46
+                  damping: 1
                   link:
                     name: SHANK
                     mass: 0.379

@@ -43,6 +43,7 @@ templates:
       z: [1, 0, 0]
       motor_shift: -76.2 - abad_L_x
       range: [-22, 80]
+      damping: 0.01
       link:
         name: abad_L_Link
         mass: 0.26
@@ -56,6 +57,7 @@ templates:
             motor_shift: -2.1
             sign: -1
             range: [-58, 80]
+            damping: 0.01
             link:
               name: hip_L_Link
               mass: 1.373
@@ -69,6 +71,7 @@ templates:
                   motor_shift: -56.3
                   sign: -1
                   range: [-50, 78]
+                  damping: 0.01
                   link:
                     name: knee_L_Link
                     mass: 0.378
