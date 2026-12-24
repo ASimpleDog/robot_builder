@@ -1,15 +1,16 @@
-"""Make the appearance meshes of the library motors from the maker's STEP files.
+"""Make the appearance meshes of the library motors from the makers' STEP files.
 
     git clone https://github.com/RobStride/Product_Information
-    uv run --isolated --with cadquery-ocp python tools/import_motor_skins.py Product_Information
+    uv run --isolated --with cadquery-ocp python tools/import_motor_skins.py robstride Product_Information
 
-For each motor in MOTORS the tool reads the STEP file, drops the faces that cannot be seen from outside, picks
-the tessellation that stays under ``--faces`` triangles, moves the mesh into the motor frame of this package
-(origin at the centre of the mounting face, +z towards the output, +x towards the cable outlet) and writes
+The first argument names a maker in SOURCES, the second the folder that holds its files. For each motor of that
+maker the tool reads the STEP file, drops the faces that cannot be seen from outside, picks the tessellation that
+stays under ``--faces`` triangles, moves the mesh into the motor frame of this package (origin at the centre of
+the mounting face, +z towards the output, +x towards the cable outlet) and writes
 ``src/robot_bones/library/motor_skins/<motor>.rgsk``. ``--measure`` also prints the sizes of the three cylinders
 that the mesh suggests, next to the ones of the motor file.
 
-The STEP files have their own frames. MOTORS holds, for each file, what was read off its flat faces: which way
+The STEP files have their own frames. SOURCES holds, for each file, what was read off its flat faces: which way
 the output points along the axis, where the mounting face is on that axis, and at which angle the cable outlet
 sits. The axis itself is found from the cylinders of the file.
 """
@@ -17,32 +18,95 @@ sits. The axis itself is found from the cylinders of the file.
 from __future__ import annotations
 
 import argparse
+import gzip
 import math
+import shutil
 import sys
+import tempfile
+import zipfile
 from pathlib import Path
 
 import numpy as np
 
-# motor: (file below "Product Literature/CAN2.0", direction of the output along the file's axis,
-#         place of the mounting face on that axis in mm, angle of a cable socket about that axis in degrees).
-# RS00, RS02, RS03, RS06 and RS10P have two sockets on opposite sides; the angle names one of them.
-# RS02 IP67 has a cable in place of the sockets.
-MOTORS = {
-    "rs00": ("RS00/RS00-20261117.stp", -1, -5.0, 0.0),
-    "rs01": ("RS01/RS01-20261030.stp", -1, -45.5, 14.0),
-    "rs02": ("RS02/RS02-20261030.stp", -1, -23.5, 15.0),
-    "rs02_ip67": ("RS02/RS02-ip67-20261013.stp", -1, -23.5, -90.0),
-    "rs03": ("RS03/RS03-20261030.stp", -1, 2.5, 0.0),
-    "rs04": ("RS04/RS04-20261030.stp", 1, 25.0, 255.0),
-    "rs05": ("RS05/RS05-20261109.stp", 1, 30.5, 180.0),
-    "edulite05": ("EL05/el05.stp", -1, 39.75, 180.0),
-    "rs06": ("RS06/RS06-20261223.stp", -1, 0.0, 90.0),
-    "rs10p": ("10P/RS10P-20261030.stp", -1, -13.0, 0.0),
+# For each maker: where its files are published, the folder below the one given on the command line that the file
+# names start from, and the motors.
+# motor: (file, direction of the output along the file's axis, place of the mounting face on that axis in mm,
+#         angle of a cable socket about that axis in degrees).
+# Where a motor has two sockets on opposite sides, the angle names one of them.
+SOURCES = {
+    # RS02 IP67 has a cable in place of the sockets.
+    "robstride": {
+        "url": "https://github.com/RobStride/Product_Information",
+        "root": "Product Literature/CAN2.0",
+        "motors": {
+            "rs00": ("RS00/RS00-20261117.stp", -1, -5.0, 0.0),
+            "rs01": ("RS01/RS01-20261030.stp", -1, -45.5, 14.0),
+            "rs02": ("RS02/RS02-20261030.stp", -1, -23.5, 15.0),
+            "rs02_ip67": ("RS02/RS02-ip67-20261013.stp", -1, -23.5, -90.0),
+            "rs03": ("RS03/RS03-20261030.stp", -1, 2.5, 0.0),
+            "rs04": ("RS04/RS04-20261030.stp", 1, 25.0, 255.0),
+            "rs05": ("RS05/RS05-20261109.stp", 1, 30.5, 180.0),
+            "edulite05": ("EL05/el05.stp", -1, 39.75, 180.0),
+            "rs06": ("RS06/RS06-20261223.stp", -1, 0.0, 90.0),
+            "rs10p": ("10P/RS10P-20261030.stp", -1, -13.0, 0.0),
+        },
+    },
+    # One repository for each motor; the folder holds the clones side by side. The two ratios of a harmonic
+    # motor share one file.
+    "damiao": {
+        "url": "https://github.com/dmBots",
+        "root": "",
+        "motors": {
+            "dm_j3507": ("DM-J3507-2EC/models/3d/DM-J3507-2EC-3D-20261212.stp", -1, 1.0, 0.0),
+            "dm_j4310": ("DM-J4310-2EC/models/3d/DM-J4310-2EC-2D-20261130(新版).stp", -1, 0.5, -30.0),
+            "dm_j4310p": ("DM-J4310P-2EC/models/3d/DM-J4310P-2EC-3D-20261130(新款).stp", -1, 1.5, 0.0),
+            "dm_j4310m": ("DM-J4310M-2EC/models/3d/DM-J4310M-2EC-3D-20261130.stp", -1, 0.5, 0.0),
+            "dm_j4340": ("DM-J4340-2EC/models/3d/DM-J4340-2EC-3D-20261201(新款).stp", -1, 1.0, 0.0),
+            "dm_j4340p": ("DM-J4340P-2EC/models/3d/DM-J4340P-2EC-3D-20261201(新款).stp", -1, 1.75, 0.0),
+            "dm_j6006": ("DM-J6006-2EC/models/3d/DM-J6006-2EC-3D-20261212.stp", -1, 0.0, 0.0),
+            "dm_j6216l": ("DM-J6216L-2EC/models/3d/DM-J6216L-2EC 3D Model.STEP", 1, 61.45, 90.0),
+            "dm_j6216p": ("DM-J6216P-2EC/models/3d/DM-J6216P-2EC 3D Model.STEP", 1, 61.45, 90.0),
+            "dm_j6248p": ("DM-J6248P-2EC/models/3d/DM-J6248P-2EC-3D-20261201.stp", -1, 2.13, 0.0),
+            "dm_j8006": ("DM-J8006-2EC/models/3d/DM-J8006-2EC-3D-20261212.stp", -1, -1.0, 0.0),
+            "dm_j8009": ("DM-J8009-2EC/models/3d/DM-J8009-2EC-3D-20261212.stp", -1, 9.7, 180.0),
+            "dm_j8009p": ("DM-J8009P-2EC/models/3d/DM-J8009P-2EC-3D-20261212.stp", -1, 9.7, 0.0),
+            "dm_j10010": ("DM-J10010-2EC/models/3d/DM-J10010-2EC-3D-20261212.stp.gz", -1, 3.0, 0.0),
+            "dm_j10010l": ("DM-J10010L-2EC/models/3d/DM-J10010L-2EC-3D-20261212.stp", -1, -65.44, 0.0),
+            "dm_j10422p": ("DM-J10422P-2EC/models/3d/DM-J10422P-2EC-3D-20261212.stp", -1, 14.51, -20.0),
+            "dm_jh11_51": ("DM-JH11-51_101-2EC/models/3d/DM-JH11-51_101-2EC-2D-20261212.stp", 1, 0.0, 0.0),
+            "dm_jh11_101": ("DM-JH11-51_101-2EC/models/3d/DM-JH11-51_101-2EC-2D-20261212.stp", 1, 0.0, 0.0),
+            "dm_jh14_51": ("DM-JH14-51_101-2EC/models/3d/DM-JH14-51_101-2EC-2D-20261212.stp", 1, 15.9, 90.0),
+            "dm_jh14_101": ("DM-JH14-51_101-2EC/models/3d/DM-JH14-51_101-2EC-2D-20261212.stp", 1, 15.9, 90.0),
+            "dm_jh17_51": ("DM-JH17-51_101-2EC/models/3d/DM-JH17-51_101-2EC-2D-20261212.stp", 1, 19.0, 90.0),
+            "dm_jh17_101": ("DM-JH17-51_101-2EC/models/3d/DM-JH17-51_101-2EC-2D-20261212.stp", 1, 19.0, 90.0),
+            "dm_jh20_51": ("DM-JH20-51_101-2EC/models/3d/DM-JH20-51_101-2EC-3D-20261127.stp", 1, 43.5, 90.0),
+            "dm_jh20_101": ("DM-JH20-51_101-2EC/models/3d/DM-JH20-51_101-2EC-3D-20261127.stp", 1, 43.5, 90.0),
+        },
+    },
+    # Each model is an archive with one STEP file.
+    "cubemars": {
+        "url": "https://github.com/Darrell-Song/CubeMars",
+        "root": "AK Series Robotic Actuator",
+        "motors": {
+            "ak10_9": ("AK10-9 V3.0 KV60/ak10-9-v3-0-robotic-actuator-3d-drawing.zip", 1, 2.5, 120.0),
+            "ak80_64": ("AK80-64 KV80/ak80-64-robotic-actuator-3d-drawing.zip", 1, -8.0, 37.0),
+            "ak80_9": ("AK80-9 V3.0 KV100/ak80-9-v3-0-robotic-actuator-3d-drawing.zip", 1, 3.34, 45.0),
+            "ak80_8": ("AK80-8 KV60/ak80-8-robotic-actuator-3d-drawing.zip", -1, -40.9, 24.0),
+            "ak80_6": ("AK80-6 KV100/ak80-6-robotic-actuator-3d-drawing.zip", -1, -35.5, 157.0),
+            "ak70_10": ("AK70-10 KV100/ak70-10-robotic-actuator-3d-drawing.zip", -1, 5.5, -131.0),
+            "ak70_9": ("AK70-9 V3.0 KV60/ak70-9-v3-0-robotic-actuator-3d-drawing.zip", -1, -7.0, 44.0),
+            "ak60_39": ("AK60-39 V3.0 KV80/ak60-39-v3-0-robotic-actuator-3d-drawing.zip", 1, 32.0, -21.0),
+            "ak60_6": ("AK60-6 V3.0 KV80/ak60-6-v3-0-robotic-actuator-3d-drawing.zip", -1, -14.0, -99.0),
+            "ak45_36": ("AK45-36 V3.0 KV80/ak45-36-v3-0-kv80-3d-drawing.zip", 1, 34.0, 180.0),
+            "ak45_10": ("AK45-10 V3.0 KV75/ak45-10-v3-0-kv75-3d-drawing.zip", -1, -11.5, -135.0),
+            "ak40_10": ("AK40-10 V3.0 KV170/ak40-10-v3-0-kv170-3d-drawing.zip", -1, -13.0, 45.0),
+        },
+    },
 }
-SOURCE = "https://github.com/RobStride/Product_Information"
 COLOUR = [0.30, 0.31, 0.33, 1.0]
 # linear deflection in mm and angular deflection in rad, from fine to coarse
 TESSELLATIONS = [(0.03, 0.20), (0.05, 0.25), (0.08, 0.30), (0.12, 0.40), (0.20, 0.50), (0.30, 0.65), (0.45, 0.80)]
+MERGED = (0.20, 0.50)  # the step for a model that stays above the limit at every step
 
 
 def read_step(path: Path):
@@ -50,8 +114,21 @@ def read_step(path: Path):
     from OCP.STEPControl import STEPControl_Reader
 
     reader = STEPControl_Reader()
-    if reader.ReadFile(str(path)) != IFSelect_RetDone:
-        raise SystemExit(f"{path}: not a STEP file that can be read")
+    with tempfile.TemporaryDirectory() as scratch:
+        if path.suffix == ".gz":  # a file that the maker stores packed
+            plain = Path(scratch) / path.stem
+            with gzip.open(path, "rb") as packed, open(plain, "wb") as unpacked:
+                shutil.copyfileobj(packed, unpacked)
+            path = plain
+        elif path.suffix == ".zip":  # an archive with one STEP file
+            with zipfile.ZipFile(path) as archive:
+                member = next(m for m in archive.namelist() if m.lower().endswith((".stp", ".step")))
+                plain = Path(scratch) / "model.stp"
+                with archive.open(member) as packed, open(plain, "wb") as unpacked:
+                    shutil.copyfileobj(packed, unpacked)
+            path = plain
+        if reader.ReadFile(str(path)) != IFSelect_RetDone:
+            raise SystemExit(f"{path}: not a STEP file that can be read")
     reader.TransferRoots()
     return reader.OneShape()
 
@@ -225,8 +302,18 @@ def convert(path: Path, out: int, mount: float, outlet: float, faces: int):
         keep = seen[owner]
         if keep.sum() <= faces:
             break
+    else:  # a model with many small parts: tessellate at a middle step and merge the vertices that lie close
+        linear, angular = MERGED
+        verts, tris, owner = tessellate(shape, linear, angular)
+        keep = seen[owner]
     v, f = weld(to_motor_frame(verts, axis, centre, out, mount, outlet), tris[keep])
+    merged = len(f) > faces
+    if merged:
+        from robot_bones.importer import decimate
+
+        v, f = decimate(v, f, faces)
     info = {"axis": "xyz"[axis], "centre": centre.tolist(), "deflection": linear, "triangles_all": total}
+    info["merged"] = merged
     info["faces_seen"], info["faces_all"] = int(seen.sum()), len(seen)
     return v, f, info
 
@@ -257,8 +344,9 @@ def measure(verts, tris):
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("folder", type=Path, help="a clone of RobStride/Product_Information")
-    ap.add_argument("motors", nargs="*", help="motors to convert (default: all)")
+    ap.add_argument("source", choices=sorted(SOURCES), help="the maker")
+    ap.add_argument("folder", type=Path, help="the folder with the maker's files, as SOURCES describes it")
+    ap.add_argument("motors", nargs="*", help="motors to convert (default: all of that maker)")
     ap.add_argument("--faces", type=int, default=24000, help="most triangles in one mesh (default: 24000)")
     ap.add_argument("--measure", action="store_true", help="print the sizes the mesh suggests next to the motor file")
     args = ap.parse_args(argv)
@@ -267,14 +355,21 @@ def main(argv=None) -> int:
     from robot_bones.motors import load_motor_file
     from robot_bones.spec import library_file
 
-    root = args.folder / "Product Literature" / "CAN2.0"
-    for name in args.motors or MOTORS:
-        file, out, mount, outlet = MOTORS[name]
-        v, f, info = convert(root / file, out, mount, outlet, args.faces)
-        meta = {"source": f"{SOURCE} (Product Literature/CAN2.0/{file})", "frame": "motor", "unit": "m"}
+    source = SOURCES[args.source]
+    done = {}  # two motors can share one file
+    for name in args.motors or source["motors"]:
+        file, out, mount, outlet = source["motors"][name]
+        if (file, out, mount, outlet) not in done:
+            done[file, out, mount, outlet] = convert(
+                args.folder / source["root"] / file, out, mount, outlet, args.faces
+            )
+        v, f, info = done[file, out, mount, outlet]
+        where = "/".join(part for part in (source["root"], file) if part)
+        meta = {"source": f"{source['url']} ({where})", "frame": "motor", "unit": "m"}
         path = skins.write_motor_pack(name, v * 1e-3, f, COLOUR, meta)
         print(
-            f"{name:10s} {path.stat().st_size / 1024:6.0f} kB  {len(f):6d} triangles at {info['deflection']} mm"
+            f"{name:11s} {path.stat().st_size / 1024:6.0f} kB  {len(f):6d} triangles at {info['deflection']} mm"
+            f"{', close vertices merged' if info['merged'] else ''}"
             f"  (faces seen {info['faces_seen']} of {info['faces_all']}, axis {info['axis']} at {info['centre']})"
         )
         if args.measure:
