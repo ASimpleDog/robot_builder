@@ -149,6 +149,23 @@ Source: https://github.com/Darrell-Song/CubeMars, folder "AK Series Robotic Actu
   ak80_9.rgsk       AK80-9 V3.0 KV100/ak80-9-v3-0-robotic-actuator-3d-drawing.zip
 
 
+7. Python in the builder of the project site
+
+The repository and the Python package do not contain these files. tools/build_site.py downloads them, and
+the project site serves them unchanged in builder/py/. site/pyodide.json has the address and the hash of each.
+
+  Files                                                               Licence
+  Pyodide 314.0.8 with CPython 3.14.2                                 MPL-2.0, Pyodide contributors and Mozilla;
+    (pyodide.mjs, pyodide.asm.mjs, pyodide.asm.wasm, python_stdlib.zip) PSF-2.0, Python Software Foundation
+  numpy 2.4.6 (wheel)                                                 BSD-3-Clause, NumPy Developers
+  PyYAML 6.0.3 (wheel)                                                MIT, Ingy döt Net and Kirill Simonov
+  ruamel.yaml 0.19.1 (wheel)                                          MIT, Anthon van der Neut, Ruamel bvba
+
+Each wheel holds its licence text.
+Sources: https://github.com/pyodide/pyodide, https://github.com/numpy/numpy, https://github.com/yaml/pyyaml,
+         https://sourceforge.net/projects/ruamel-yaml
+
+
 Product names
 
 The names of robots, motors and phones in this repository belong to their owners. This project is not

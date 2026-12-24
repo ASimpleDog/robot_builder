@@ -18,7 +18,7 @@ Each command has `--help`. The commands that take a robot accept `--set NAME=VAL
 | `bones check [ROBOT]` | Build each robot and report errors. |
 | `bones serve` | The [web viewer](viewer.md). Options: `--host`, `--port`, `--open`. |
 | `bones view ROBOT` | Build and open in MuJoCo Studio. |
-| `bones static FOLDER` | A view-only copy of the viewer as static files. |
+| `bones static FOLDER` | A copy of the viewer as static files. With `--python DIR` the copy builds robots in the browser, see [A page without a server](viewer.md). |
 | `bones mcp` | The MCP server for AI agents. See the [agent guide](../agents/using.md). |
 
 A command returns exit code 2 when a robot file has an error. The message names the robot, the entry and the problem.

@@ -56,6 +56,7 @@ URDF 是例外：`urdf.to_urdf` 读的是编译好的 MuJoCo 模型，这样两�
 | `fusion/package.py`、`fusion/pull.py` | 写脚本文件夹和插件文件夹；把导出的文件读回来。 |
 | `fusion/templates/` | 建模脚本、导出脚本和插件，原样拷进 Fusion 运行的文件夹。 |
 | `server.py`、`scene.py`、`static_site.py`、`web/` | 网页查看器和它的静态版本。 |
+| `mujoco_web.py` | 这个包在浏览器里运行时，用它顶替 `mujoco`：只实现包里用到的那部分接口，底下是 MuJoCo 的 WebAssembly 版。见[项目网站](site.md)。 |
 | `mcp_server.py` | MCP server，以及各个工具背后的函数。 |
 | `cli.py` | `bones` 命令。 |
 

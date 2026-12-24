@@ -23,9 +23,23 @@ The robot files are in English. A robot file can give Chinese texts in a `zh` bl
 | Part | Content |
 | --- | --- |
 | Top bar | The page tabs **Robots** and **Actuators**, the three views, the tour, the **Export** menu, **Open in MuJoCo Studio** and the language button. **Actuators** opens the [motor library](#motor-library). |
-| Robot list (left) | One card for each robot, with a picture and the name. A robot that has a skin is shown in its skin. The arrow at the top folds the list to a strip of pictures and unfolds it. The list starts folded. |
-| 3D view (middle) | Drag to turn, scroll to zoom. Select a motor to see its three key points. The box at the lower left shows mass, degrees of freedom, base height and the number of motors. |
+| Robot list (left) | **My robots** at the top: one card for each robot of your own, and **New**. Under **Start from a robot**: one card for each robot of the library, with a picture and the name. A robot that has a skin is shown in its skin. The arrow at the top folds the list to a strip of pictures and unfolds it. The list starts folded. |
+| 3D view (middle) | Drag to turn, scroll to zoom. Select a motor to see its three key points. The box at the lower left shows the name of your robot, the robot it is based on, mass, degrees of freedom, base height and the number of motors. |
 | Panel (right) | The settings of the current view. The arrow at the top folds the panel. A round **?** opens the explanation of the setting above it. |
+
+## Your own robot
+
+The page opens on a robot of your own. It starts as a copy of `asimpledog`.
+
+| To | Do this |
+| --- | --- |
+| Change the robot | Move a slider in the Parameters tab, or select another motor in the Motors tab. The robot is built again after each change. |
+| Name it | Select the name in the box at the lower left and type a new one. |
+| Start another one | **New** in the robot list starts another copy of `asimpledog`. A card under **Start from a robot** starts a copy of that robot. |
+| Find it again | The page keeps each robot that you changed or named in the storage of the browser, with a picture. **My robots** lists them, and the next visit opens the last one. The × on a card deletes the robot at the second press. |
+| Send it to someone | **Share** in the top bar copies the address of the page. The address holds the base robot, the changed values, the motors and the name. The link opens the same robot in any browser, and that browser adds it to its own list. |
+
+The Variants view samples around your robot, and the design map has your robot in its middle cell.
 
 ## Views
 
@@ -49,6 +63,8 @@ The motor library in the Motors tab lists the motors of `library/motors/`. Two f
 Select a row to use that motor in place of the current one. The robot is built again with the new motor.
 
 The **Export** menu saves a picture of the view, the MJCF, the URDF or the robot file as YAML.
+The files take the name of your robot: a robot named `Long Legs` gives `long_legs.yaml`, with `name: long_legs` and `label: Long Legs` in the file.
+A name without Latin letters or digits gives `my_asimpledog`. [Python](python.md) and `bones build` read the robot file.
 Its last entry, **Save robot file**, asks for a name and writes a robot file with the current values.
 The file goes to `$BONES_HOME/robots/`. When the variable is not set, it goes to the built-in library, and a save under the name of a built-in robot replaces that file.
 
@@ -136,10 +152,24 @@ A motor file in `$BONES_HOME/motors/` is listed with the others.
 
 ```bash
 bones static public/
+bones static public/ --python pyodide/
 ```
 
-The command writes a view-only copy of the viewer and of the motor library as static files. The copy cannot change parameters, because it has no Python behind it.
+Both commands write the viewer and the motor library as static files, for any web server.
+
+The first copy shows the robots of the library, moves their joints and runs the simulation. It has no Python behind it, so it cannot change a parameter.
 It holds prebuilt variants for `asimpledog`, `go2`, `spot` and `g1`.
+
+The second copy builds robots as well. It runs this package in the browser with [Pyodide](https://pyodide.org), and the MuJoCo WebAssembly build of the page compiles the model.
+The page fetches Python at the first change, about 10 MB, and then builds a robot in about 0.2 s.
+`pyodide/` is a folder with the Pyodide runtime and three wheels. [The project site](../developer/site.md) lists the files, and its build downloads them.
+
+| | `bones serve` | `bones static --python` | `bones static` |
+| --- | --- | --- | --- |
+| Change parameters and motors, keep robots of your own | yes | yes | no |
+| Variants and design map | of the robot on the screen | of the robot on the screen | prebuilt |
+| **Export** menu | yes | picture, MJCF, URDF, robot file | no |
+| **Save robot file**, **Open in MuJoCo Studio** | yes | no | no |
 
 ## MuJoCo's own viewer
 

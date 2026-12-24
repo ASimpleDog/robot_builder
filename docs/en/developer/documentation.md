@@ -48,7 +48,7 @@ Then open <http://localhost:8000>.
 
 The documentation is one part of the project site, at `/docs/`. The homepage and the builder are the other two parts.
 [The project site](site.md) describes how the whole site is built and deployed.
-The site is a static site on Cloudflare. The workflow `cloudflare.yml` builds it and deploys it as a Worker with static assets.
+The site is a static site on Cloudflare. The workflow `cloudflare.yml` builds it, checks the Python of the builder with `tools/py_check.mjs` and deploys the site as a Worker with static assets.
 The Worker name is in `site/wrangler.jsonc`.
 
 The workflow runs only when the repository has these settings:

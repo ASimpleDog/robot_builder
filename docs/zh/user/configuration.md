@@ -18,7 +18,7 @@
 | `bones check [ROBOT]` | 逐台生成并报告错误。 |
 | `bones serve` | 启动[网页查看器](viewer.md)。选项：`--host`、`--port`、`--open`。 |
 | `bones view ROBOT` | 生成后用 MuJoCo Studio 打开。 |
-| `bones static FOLDER` | 把查看器导出成只能看的静态文件。 |
+| `bones static FOLDER` | 把查看器导出成静态文件。加上 `--python DIR`，导出的页面能在浏览器里生成机器人，见[不需要服务器的页面](viewer.md)。 |
 | `bones mcp` | 给 AI agent 用的 MCP server，见 [Agent 指南](../agents/using.md)。 |
 
 机器人文件有错时，命令的退出码是 2，报错信息会指出是哪台机器人、哪一项、什么问题。

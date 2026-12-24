@@ -46,7 +46,7 @@ uv run python -m http.server 8000 -d docs/build/html
 ## 部署
 
 文档是项目网站的一部分，地址是 `/docs/`，另外两部分是主页和 builder。整个网站怎么构建、怎么部署，见[项目网站](site.md)。
-站点是静态网站，部署在 Cloudflare。`cloudflare.yml` 这个 workflow 负责构建，并把它部署成带静态资源的 Worker。
+站点是静态网站，部署在 Cloudflare。`cloudflare.yml` 这个 workflow 负责构建，用 `tools/py_check.mjs` 检查 builder 里的 Python，再把网站部署成带静态资源的 Worker。
 Worker 的名字写在 `site/wrangler.jsonc` 里。
 
 仓库里有下面这些设置时，workflow 才会运行：

@@ -56,6 +56,7 @@ except the URDF: `urdf.to_urdf` reads the compiled MuJoCo model, so that both fi
 | `fusion/package.py`, `fusion/pull.py` | Write the script folders and the add-in folder; read an export back. |
 | `fusion/templates/` | The build script, the export script and the add-in. Fusion runs copies of them. |
 | `server.py`, `scene.py`, `static_site.py`, `web/` | The web viewer and its static copy. |
+| `mujoco_web.py` | Takes the place of `mujoco` where the package runs in a browser: the part of the API that the package calls, on top of the MuJoCo WebAssembly build. See [The project site](site.md). |
 | `mcp_server.py` | The MCP server and the functions behind its tools. |
 | `cli.py` | The `bones` command. |
 

@@ -5,7 +5,7 @@
 | 地址 | 内容 | 来源 |
 | --- | --- | --- |
 | `/`、`/zh/` | 英文和中文主页。 | `site/` |
-| `/builder/` | 网页查看器的静态版本。 | `bones static` |
+| `/builder/` | 网页查看器的静态版本，页面里带 Python。 | `bones static --python` |
 | `/builder/motors.html` | 电机库，查看器的另一个页面。 | `bones static` |
 | `/docs/` | 文档。 | `docs/` |
 
@@ -24,8 +24,46 @@ uv run python -m http.server 8000 -d site/build
 | --- | --- |
 | `--skip-docs` | 不构建文档，这样大约半分钟能构建完。 |
 | `--skip-builder` | 沿用输出目录里已有的 builder。 |
+| `--skip-python` | builder 里不带 Python。这样构建时什么都不用下载，builder 也就不能改参数。 |
 | `--base-url URL` | 网站的公开地址，用来生成 `llms.txt` 里的链接和[链接预览](#链接预览)的标签。也可以用环境变量 `SITE_BASE_URL`。 |
 | `-o FOLDER` | 写到别的目录。 |
+
+## builder 里的 Python
+
+网站上的 builder 在浏览器里生成机器人，见[不需要服务器的页面](../user/viewer.md)。
+构建时会把 [Pyodide](https://pyodide.org) 运行时放进 `builder/py/`，旁边是 `robot_bones.zip`：这个包的 Python 文件和自带的库，约 160 kB。
+
+`site/pyodide.json` 写明用哪个版本的 Pyodide，以及构建时要下载的每个文件：
+
+| 文件 | 大小 | 来源 |
+| --- | --- | --- |
+| `pyodide.mjs`、`pyodide.asm.mjs`、`pyodide.asm.wasm`、`python_stdlib.zip` | 13.4 MB | npm 上的 `pyodide` 包。 |
+| numpy 和 PyYAML 的 wheel | 3.1 MB | jsDelivr 上的 Pyodide 发行文件。 |
+| ruamel.yaml 的 wheel | 0.1 MB | PyPI。 |
+
+每个文件下载后都和 `site/pyodide.json` 里的哈希值比对，对不上就停止构建。
+文件存在 `site/.pyodide/<版本>/` 里，这个目录不进 git，下次构建不用再下载。想换个目录，设环境变量 `BONES_PYODIDE_CACHE`。
+浏览器拿到的是压缩后的文件，合计约 10 MB，在第一次改参数时下载。
+
+换 Pyodide 版本时，改 `site/pyodide.json` 里的版本号、地址和哈希值。每个 wheel 的文件名和哈希值在新版本的 `pyodide-lock.json` 里。
+
+页面上的一次改动，经过四步到达 Python：
+
+| 步骤 | 代码 |
+| --- | --- |
+| 页面把本来发给 `bones serve` 的请求交给一个 worker。 | `web/app.js` 里的 `pyApi` |
+| worker 启动 Pyodide，解开 `robot_bones.zip`，加载 MuJoCo 的 WebAssembly 版。这些只做一次。 | `web/py.js` |
+| 服务器用的那些函数处理请求。 | `server.py` 里的 `answer_text` |
+| 包里 `import mujoco` 拿到的是 `mujoco_web.py`。它的 `MjSpec` 写出 MJCF，交给 WebAssembly 版的 MuJoCo 编译，编译好的模型以 numpy 数组的形式返回。 | `mujoco_web.py` |
+
+`tests/test_mujoco_web.py` 把库里每台机器人分别用 `mujoco_web.py` 和 MuJoCo 生成一遍，比较两个模型。
+
+```bash
+node tools/py_check.mjs site/build/builder
+```
+
+这条命令在 Node.js 里运行构建结果中的 Python：生成每台机器人，和构建时写下的场景比较，加载导出的 MJCF，并打印每次生成用的时间。
+部署的 workflow 每次部署前都会运行它。
 
 ## 主页的源文件
 

@@ -5,7 +5,7 @@ The site has three parts. `tools/build_site.py` builds all of them into `site/bu
 | Address | Content | Source |
 | --- | --- | --- |
 | `/`, `/zh/` | The homepage in English and in Chinese. | `site/` |
-| `/builder/` | The web viewer as static files. | `bones static` |
+| `/builder/` | The web viewer as static files, with Python in the page. | `bones static --python` |
 | `/builder/motors.html` | The motor library, a second page of the viewer. | `bones static` |
 | `/docs/` | The documentation. | `docs/` |
 
@@ -24,8 +24,46 @@ Then open <http://localhost:8000>.
 | --- | --- |
 | `--skip-docs` | Leave the documentation out. The build then takes about half a minute. |
 | `--skip-builder` | Keep the builder that is already in the folder. |
+| `--skip-python` | Leave Python out of the builder. The build then downloads nothing, and the builder cannot change a parameter. |
 | `--base-url URL` | The public address of the site, for the links in `llms.txt` and for the [link previews](#link-previews). The variable `SITE_BASE_URL` does the same. |
 | `-o FOLDER` | Write to another folder. |
+
+## Python in the builder
+
+The builder of the site builds robots in the browser, see [A page without a server](../user/viewer.md).
+The build puts a [Pyodide](https://pyodide.org) runtime into `builder/py/`, together with `robot_bones.zip`: the Python files and the library of this package, about 160 kB.
+
+`site/pyodide.json` names the Pyodide version and each file that the build downloads:
+
+| Files | Size | From |
+| --- | --- | --- |
+| `pyodide.mjs`, `pyodide.asm.mjs`, `pyodide.asm.wasm`, `python_stdlib.zip` | 13.4 MB | The npm package `pyodide`. |
+| The wheels of numpy and PyYAML | 3.1 MB | The Pyodide distribution on jsDelivr. |
+| The wheel of ruamel.yaml | 0.1 MB | PyPI. |
+
+The build compares each download with the hash in `site/pyodide.json` and stops when one differs.
+It keeps the files in `site/.pyodide/<version>/`, a folder that git ignores, so the next build downloads nothing. The variable `BONES_PYODIDE_CACHE` names another folder.
+A browser gets these files compressed, about 10 MB in total, at the first change of a parameter.
+
+To move to another Pyodide version, change the version, the addresses and the hashes in `site/pyodide.json`. The `pyodide-lock.json` of that version has the file name and the hash of each wheel.
+
+A change in the page reaches Python in four steps:
+
+| Step | Code |
+| --- | --- |
+| The page sends the request that `bones serve` would get to a worker. | `pyApi` in `web/app.js` |
+| The worker starts Pyodide, unpacks `robot_bones.zip` and loads the MuJoCo WebAssembly build. It does this once. | `web/py.js` |
+| The functions of the server answer the request. | `answer_text` in `server.py` |
+| The package imports `mujoco` and gets `mujoco_web.py`. Its `MjSpec` writes MJCF, MuJoCo in WebAssembly compiles the text, and the model comes back as numpy arrays. | `mujoco_web.py` |
+
+`tests/test_mujoco_web.py` builds every robot of the library with `mujoco_web.py` and with MuJoCo and compares the two models.
+
+```bash
+node tools/py_check.mjs site/build/builder
+```
+
+The command runs the Python of a built copy in Node.js. It builds each robot, compares it with the scene that the build wrote, loads the exported MJCF and prints the time of each build.
+The deploy workflow runs it before each deployment.
 
 ## Sources of the homepage
 
