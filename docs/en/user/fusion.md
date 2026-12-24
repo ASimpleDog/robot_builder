@@ -18,7 +18,7 @@ After each build, the key points and the frames in Fusion are compared with MuJo
 
 ![asimpledog in Fusion at four stages of the build](../../img/fusion-build.jpg)
 
-The picture shows `asimpledog` in Fusion 2707: the trunk, the first leg, three legs and the finished design. The build takes about 85 s.
+The picture shows `asimpledog` in Fusion 2707: the trunk, the first leg, three legs and the finished design. The build of the mechanism takes about 85 s.
 
 There are two ways to build:
 
@@ -112,6 +112,7 @@ The add-in and the build script open a new design and make:
 - one component for each motor type and one for each link, with the [key points](motors.md) as construction points;
 - in each link, its [frames](#fusion-frames) as joint origins;
 - for each joint a revolute joint whose angle is `q_<joint>`;
+- one component for a [phone](sensors-terrain.md) on a link, with the frames of its cameras;
 - one row of the Configurations table for the home pose, the zero pose, each preset and each variant.
 
 Each length in the design is an expression of the user parameters. When you change `thigh_len` in Fusion, the design follows.
@@ -129,7 +130,7 @@ Thus the rods follow `shank_bulge`, `shank_bulge_angle` and the lengths.
 (fusion-frames)=
 ### Frames
 
-Each link holds its frames as joint origins. A frame has the name it has in the MJCF.
+Each link holds its frames as joint origins, and so does a phone. A frame has the name it has in the MJCF.
 Thus a frame in Fusion and the body, site or geom of that name in MuJoCo are the same frame.
 
 | Joint origin | Frame | In the MJCF |
@@ -140,18 +141,24 @@ Thus a frame in Fusion and the body, site or geom of that name in MuJoCo are the
 | `<joint>_back` | Centre of the back of the motor, with the same axes. | site |
 | `<joint>_out` | Centre of the output face, in the link that the joint turns. | site |
 | `<link>_foot` | Centre of the foot ball, with the axes of the link. | geom |
+| `phone_device`, `phone_imu`, `phone_magsafe`, `phone_cam_main_optical` and the frames of the other three cameras | The frames of a [phone](sensors-terrain.md), in the component of the phone. `phone` is the name of the mount in the robot file. | site |
 
-`asimpledog` has 70 frames: 17 links, the IMU, three for each of the 16 motors, and 4 feet.
+`asimpledog` has 77 frames: 17 links, the IMU, three for each of the 16 motors, 4 feet, and 7 on the phone.
 
 ![The frames of the left front leg of asimpledog in Fusion, with their names](../../img/fusion-frames.jpg)
 
-After the build, the frame of the base and the frames of the feet are in view.
-The other frames are in the browser, in the folder **Joint Origins** of their link. The eye beside a frame shows it.
+After the build, the frame of the base, the frames of the feet and the frame of the main camera are in view.
+The other frames are in the browser, in the folder **Joint Origins** of their link or of the phone. The eye beside a frame shows it.
 
 To place a part on a frame, select the joint origin as a snap of the **Joint** command.
 The position of a frame is an expression of the user parameters, like the solids.
 
-In a design that an earlier version of the package built, run the build again. It adds the frames.
+The phone is a component of its own. A joint holds it on its link at the angle `phone_pitch`.
+When you change `phone_pitch` in Fusion, the phone and the frames of its cameras turn about the centre of the phone, as in MuJoCo.
+
+![The phone on the trunk of asimpledog in Fusion, with its frames](../../img/fusion-phone.jpg)
+
+In a design that an earlier version of the package built, run the build again. It adds the frames and the phone.
 
 ### The comparison with MuJoCo
 
@@ -160,7 +167,7 @@ Then it activates each configuration row and compares the key points and the fra
 
 ```text
 key points: largest distance from MuJoCo 0.00000 mm over 10 configuration rows
-frames: 70 in each row, largest distance 0.00000 mm, largest angle 0.00000 deg
+frames: 77 in each row, largest distance 0.00000 mm, largest angle 0.00000 deg
 ```
 
 The build does not save the design. Save it yourself.
@@ -200,8 +207,9 @@ A parameter in which you typed a number over a formula comes back as a fixed val
 | Robot | Result in Fusion 2707 on macOS |
 | --- | --- |
 | `motor_demo` (one RS06) | Key points agree to 0 mm. |
-| `asimpledog` | 85 s. 10 rows, 52 key points and 70 frames in each row, largest distance 0.00000 mm, largest angle of a frame 0.00000°. The 28 rods have round ends in every row. Changes to a motor diameter, a flange height, a knee angle and the shank length came back correctly. |
+| `asimpledog` without its phone | 85 s. 10 rows, 52 key points and 70 frames in each row, largest distance 0.00000 mm, largest angle of a frame 0.00000°. The 28 rods have round ends in every row. Changes to a motor diameter, a flange height, a knee angle and the shank length came back correctly. |
 | `asimpledog`, built again in a design without frames | 15 s. The build added the parameter `hip_rotation` and the 70 frames. All 10 rows agree with MuJoCo as above. |
+| `asimpledog`, built again in that design for the phone | 53 s. The build added the phone and its 7 frames. 10 rows, 52 key points and 77 frames in each row, largest distance 0.00000 mm, largest angle 0.00000°. With `phone_pitch` at 40° and at -10° in Fusion, the frame of the main camera is where MuJoCo has it. |
 | `asimpledog` with curved thighs and shanks | 28 s for 2 rows. 44 solids agree with the part list. The rods followed changes to `shank_bulge`, `shank_bulge_angle` and `shank_len` in Fusion. |
 | `asimpledog` in the style `bent` | 56 solids agree with the part list, largest distance of the key points 0.00000 mm. The L-shaped rods followed changes to `thigh_len`, `knee_y`, `hip_offset` and `haa_back`. |
 | A robot file that extends `asimpledog`, built by the add-in | 30 s. The part list took 0.8 s. Changes to `thigh_len` and `shank_bulge_angle` came back through **Export parameter table** and `from-fusion`. |

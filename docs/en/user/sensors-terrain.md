@@ -40,6 +40,7 @@ The sites keep their iMuninn names behind the name of the mount:
 | `phone_cam_ultra_wide_optical`, `phone_cam_telephoto_optical`, `phone_cam_front_optical` | The other cameras, with the same axes. |
 
 iMuninn gives the pose and the pictures of a real phone in these frames, so the model and the recorded data use the same ones.
+The design in Fusion has the phone as a component with the same frames, see [frames in Fusion](#fusion-frames).
 
 The mount also adds three MuJoCo cameras at the optical frames: `phone_main`, `phone_ultrawide` and `phone_tele`.
 

@@ -74,7 +74,7 @@
     "fus_caption": {"en": "asimpledog in Fusion 2707. The build takes 85 s and plays here in 7 s. Then five rows of the Configurations table, then thigh_len from 196.5 mm to 275 mm.", "zh": "Fusion 2707 里的 asimpledog。建模实际用时 85 秒，这里 7 秒放完；接着切换 Configurations 表里的五行，再把 thigh_len 从 196.5 mm 改到 275 mm。"},
     "fus_1": {"en": "Write the script folder from the robot file:", "zh": "从机器人文件写出脚本文件夹："},
     "fus_2": {"en": "In Fusion, open Utilities > Add-Ins > Scripts and Add-Ins and run the folder fusion/asimpledog_build.", "zh": "在 Fusion 里打开 Utilities > Add-Ins > Scripts and Add-Ins，运行 fusion/asimpledog_build 文件夹。"},
-    "fus_3": {"en": "The script builds a parametric design: user parameters, joints, the Configurations table, and a frame for each link, motor face and foot under its name in the MJCF. At the end it shows the comparison with MuJoCo:", "zh": "脚本建出参数化设计：用户参数、关节、Configurations 表，以及每根连杆、每个电机端面、每个足端的坐标系，名字和 MJCF 里的相同。最后显示和 MuJoCo 的比对结果："},
+    "fus_3": {"en": "The script builds a parametric design: user parameters, joints, the Configurations table, and a frame for each link, motor face, foot and phone camera under its name in the MJCF. At the end it shows the comparison with MuJoCo:", "zh": "脚本建出参数化设计：用户参数、关节、Configurations 表，以及每根连杆、每个电机端面、每个足端和手机每个镜头的坐标系，名字和 MJCF 里的相同。最后显示和 MuJoCo 的比对结果："},
     "fus_link": {"en": "Fusion in the documentation", "zh": "文档里的 Fusion 一章"},
     "lib_h": {"en": "A library of motors and robots", "zh": "电机库和机器人库"},
     "lib_p": {

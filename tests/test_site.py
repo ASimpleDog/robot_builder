@@ -150,7 +150,7 @@ def test_pages_render_in_both_languages(tool, hero, tmp_path):
         assert (tmp_path / picture).is_file(), picture
     # the clip of the build in Fusion, the report of its comparison with MuJoCo and the link to that chapter
     assert 'src="img/fusion-build.mp4" poster="img/fusion-build.jpg"' in en and "../img/fusion-build.mp4" in zh
-    assert "frames: 70 in each row" in en and "frames: 70 in each row" in zh
+    assert "frames: 77 in each row" in en and "frames: 77 in each row" in zh
     assert 'href="docs/en/user/fusion.html"' in en and 'href="../docs/zh/user/fusion.html"' in zh
 
 

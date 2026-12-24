@@ -39,6 +39,7 @@ site 的名字是安装件的名字加上 iMuninn 的坐标系名：
 | `phone_cam_ultra_wide_optical`、`phone_cam_telephoto_optical`、`phone_cam_front_optical` | 其余镜头，轴向相同。 |
 
 iMuninn 输出实机的位姿和画面时用的也是这几个坐标系，所以模型和采到的数据是同一套。
+Fusion 里的设计也有这台手机，是一个单独的零部件，带着同样的坐标系，见 [Fusion 里的坐标系](#fusion-frames)。
 
 安装件还会在光学坐标系的位置加三个 MuJoCo 相机：`phone_main`、`phone_ultrawide`、`phone_tele`。
 

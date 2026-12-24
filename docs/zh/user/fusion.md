@@ -17,7 +17,7 @@
 
 ![asimpledog 在 Fusion 里建模的四个阶段](../../img/fusion-build.jpg)
 
-图里是 Fusion 2707 中的 `asimpledog`：机身、第一条腿、三条腿、建完的设计。整个过程约 85 秒。
+图里是 Fusion 2707 中的 `asimpledog`：机身、第一条腿、三条腿、建完的设计。机构部分建完约 85 秒。
 
 建模有两种办法：
 
@@ -110,6 +110,7 @@ dog.to_fusion("fusion", variants=dog.sample(3, spread=0.25, seed=0))
 - 每种电机一个零部件（component），每根连杆一个零部件，[关键点](motors.md)做成构造点；
 - 每根连杆上的[坐标系](#fusion-frames)，做成联接原点（joint origin）；
 - 每个关节一个转动关节（revolute joint），角度就是 `q_<关节名>`；
+- 连杆上装的[手机](sensors-terrain.md)，是一个单独的零部件，带着各个镜头的坐标系；
 - Configurations 表里的配置行（configuration row）：初始位姿、零位、每个预设、每个变体各一行。
 
 设计里每个长度都是用户参数的表达式。在 Fusion 里改 `thigh_len`，整个设计跟着变。
@@ -126,7 +127,7 @@ dog.to_fusion("fusion", variants=dog.sample(3, spread=0.25, seed=0))
 (fusion-frames)=
 ### 坐标系
 
-每根连杆的坐标系以联接原点的形式留在设计里，名字和 MJCF 里的相同。
+每根连杆的坐标系以联接原点的形式留在设计里，手机的也一样，名字和 MJCF 里的相同。
 Fusion 里的一个坐标系，和 MuJoCo 里同名的 body、site 或 geom 是同一个坐标系。
 
 | 联接原点 | 坐标系 | 在 MJCF 里 |
@@ -137,17 +138,23 @@ Fusion 里的一个坐标系，和 MuJoCo 里同名的 body、site 或 geom 是�
 | `<关节名>_back` | 电机背面的中心，轴向同上。 | site |
 | `<关节名>_out` | 输出面的中心，在这个关节带动的连杆上。 | site |
 | `<连杆名>_foot` | 足端球的球心，轴向和连杆相同。 | geom |
+| `phone_device`、`phone_imu`、`phone_magsafe`、`phone_cam_main_optical` 和另外三个镜头的坐标系 | [手机](sensors-terrain.md)的坐标系，在手机这个零部件里。`phone` 是机器人文件里安装件的名字。 | site |
 
-`asimpledog` 有 70 个坐标系：17 根连杆、IMU、16 台电机各 3 个、4 个足端。
+`asimpledog` 有 77 个坐标系：17 根连杆、IMU、16 台电机各 3 个、4 个足端、手机上 7 个。
 
 ![Fusion 里 asimpledog 左前腿的坐标系和名字](../../img/fusion-frames.jpg)
 
-建完后，机身和四个足端的坐标系直接显示。其余的在浏览器里各连杆的 **Joint Origins**（联接原点）文件夹下，点名字旁边的眼睛就显示。
+建完后，机身、四个足端和主摄的坐标系直接显示。其余的在浏览器里各连杆和手机的 **Joint Origins**（联接原点）文件夹下，点名字旁边的眼睛就显示。
 
 要把零件装到某个坐标系上，在 **Joint**（联接）命令里选这个联接原点作为对齐位置。
 坐标系的位置和实体一样，是用户参数的表达式。
 
-旧版本建出来的设计里没有坐标系，再运行一次建模就会补上。
+手机是一个单独的零部件，用一个联接固定在连杆上，角度是 `phone_pitch`。
+在 Fusion 里改 `phone_pitch`，手机和各个镜头的坐标系绕手机中心转，和 MuJoCo 里一样。
+
+![Fusion 里 asimpledog 机身上的手机和它的坐标系](../../img/fusion-phone.jpg)
+
+旧版本建出来的设计里没有坐标系和手机，再运行一次建模就会补上。
 
 ### 和 MuJoCo 比对
 
@@ -156,7 +163,7 @@ Fusion 里的一个坐标系，和 MuJoCo 里同名的 body、site 或 geom 是�
 
 ```text
 key points: largest distance from MuJoCo 0.00000 mm over 10 configuration rows
-frames: 70 in each row, largest distance 0.00000 mm, largest angle 0.00000 deg
+frames: 77 in each row, largest distance 0.00000 mm, largest angle 0.00000 deg
 ```
 
 建模不保存设计，需要保留的话请自己保存。
@@ -195,8 +202,9 @@ print(design.overrides, design.motor_overrides, design.joint_overrides)
 | 机器人 | 在 macOS 的 Fusion 2707 上的结果 |
 | --- | --- |
 | `motor_demo`（一台 RS06） | 关键点偏差 0 mm。 |
-| `asimpledog` | 用时 85 秒。10 个配置行，每行 52 个关键点、70 个坐标系，最大距离 0.00000 mm，坐标系轴向的最大偏角 0.00000°。28 根杆在每一行都是圆头。在 Fusion 里改电机直径、法兰高度、一个膝关节角和小腿长度，读回来都正确。 |
+| 不带手机的 `asimpledog` | 用时 85 秒。10 个配置行，每行 52 个关键点、70 个坐标系，最大距离 0.00000 mm，坐标系轴向的最大偏角 0.00000°。28 根杆在每一行都是圆头。在 Fusion 里改电机直径、法兰高度、一个膝关节角和小腿长度，读回来都正确。 |
 | `asimpledog`，在没有坐标系的旧设计里再建一次 | 用时 15 秒，补上了参数 `hip_rotation` 和 70 个坐标系，10 个配置行和 MuJoCo 的比对结果同上。 |
+| `asimpledog`，在上面这个设计里再建一次，加手机 | 用时 53 秒，补上了手机和它的 7 个坐标系。10 个配置行，每行 52 个关键点、77 个坐标系，最大距离 0.00000 mm，最大偏角 0.00000°。在 Fusion 里把 `phone_pitch` 改成 40° 和 -10°，主摄坐标系的位置和朝向都和 MuJoCo 一致。 |
 | 大腿和小腿带 bulge 的 `asimpledog` | 2 个配置行用时 28 秒，44 个实体和零件清单一致。在 Fusion 里改 `shank_bulge`、`shank_bulge_angle`、`shank_len`，杆都跟着变。 |
 | `bent` 样式的 `asimpledog` | 56 个实体和零件清单一致，关键点最大距离 0.00000 mm。改 `thigh_len`、`knee_y`、`hip_offset`、`haa_back`，L 形杆都跟着变。 |
 | 一份继承 `asimpledog` 的机器人文件，由插件建出 | 用时 30 秒，其中零件清单 0.8 秒。在 Fusion 里改的 `thigh_len` 和 `shank_bulge_angle`，经 **Export parameter table** 和 `from-fusion` 读回来正确。 |
