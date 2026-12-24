@@ -108,6 +108,28 @@ write_designs(batch, <span class="s">"batch"</span>)</code></pre>
   </div>
 </section>
 
+<section class="band" id="fusion">
+  <div class="lead">
+    <h2>{{fus_h}}</h2>
+    <p>{{fus_p}}</p>
+  </div>
+  <div class="body">
+    <figure class="clip">
+      <video id="fusion-clip" src="{{root}}img/fusion-build.mp4" poster="{{root}}img/fusion-build.jpg" width="900" height="720" loop muted playsinline controls preload="none" aria-label="{{fus_alt}}"></video>
+      <figcaption>{{fus_caption}}</figcaption>
+    </figure>
+    <ol class="steps">
+      <li>{{fus_1}}
+<pre><code>bones to-fusion asimpledog -o fusion</code></pre></li>
+      <li>{{fus_2}}</li>
+      <li>{{fus_3}}
+<pre><code>key points: largest distance from MuJoCo 0.00000 mm over 10 configuration rows
+frames: 70 in each row, largest distance 0.00000 mm, largest angle 0.00000 deg</code></pre></li>
+    </ol>
+    <p><a class="btn" href="{{root}}docs/{{language}}/user/fusion.html">{{fus_link}}</a></p>
+  </div>
+</section>
+
 <section class="band" id="library">
   <div class="lead">
     <h2>{{lib_h}}</h2>

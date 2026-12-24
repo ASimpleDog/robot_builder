@@ -68,6 +68,14 @@
     "file_fusion": {"en": "Scripts that build the robot in Autodesk Fusion with the same parameter names.", "zh": "在 Autodesk Fusion 里生成这台机器人的脚本，参数名和文件里的一样。"},
     "file_batch": {"en": "One row of values for each of the 17 designs of the batch.", "zh": "这一批 17 个设计，每个一行数值。"},
 
+    "fus_h": {"en": "From the robot file to Autodesk Fusion", "zh": "从机器人文件到 Autodesk Fusion"},
+    "fus_p": {"en": "The MJCF for learning and the design in Fusion are written from the same robot file. After the build, each key point and each frame in Fusion is compared with MuJoCo.", "zh": "训练用的 MJCF 和 Fusion 里的设计出自同一份机器人文件。建完之后，Fusion 里的每个关键点、每个坐标系都和 MuJoCo 逐个比对。"},
+    "fus_alt": {"en": "Autodesk Fusion builds asimpledog joint by joint, then shows five configuration rows and a longer thigh.", "zh": "Autodesk Fusion 逐个关节建出 asimpledog，然后切换五个配置行，再把大腿加长。"},
+    "fus_caption": {"en": "asimpledog in Fusion 2707. The build takes 85 s and plays here in 7 s. Then five rows of the Configurations table, then thigh_len from 196.5 mm to 275 mm.", "zh": "Fusion 2707 里的 asimpledog。建模实际用时 85 秒，这里 7 秒放完；接着切换 Configurations 表里的五行，再把 thigh_len 从 196.5 mm 改到 275 mm。"},
+    "fus_1": {"en": "Write the script folder from the robot file:", "zh": "从机器人文件写出脚本文件夹："},
+    "fus_2": {"en": "In Fusion, open Utilities > Add-Ins > Scripts and Add-Ins and run the folder fusion/asimpledog_build.", "zh": "在 Fusion 里打开 Utilities > Add-Ins > Scripts and Add-Ins，运行 fusion/asimpledog_build 文件夹。"},
+    "fus_3": {"en": "The script builds a parametric design: user parameters, joints, the Configurations table, and a frame for each link, motor face and foot under its name in the MJCF. At the end it shows the comparison with MuJoCo:", "zh": "脚本建出参数化设计：用户参数、关节、Configurations 表，以及每根连杆、每个电机端面、每个足端的坐标系，名字和 MJCF 里的相同。最后显示和 MuJoCo 的比对结果："},
+    "fus_link": {"en": "Fusion in the documentation", "zh": "文档里的 Fusion 一章"},
     "lib_h": {"en": "A library of motors and robots", "zh": "电机库和机器人库"},
     "lib_p": {
       "en": "The package has {motor_count} motors and {robot_count} robots. Take one by its name, find the ones that meet a condition, or add your own file.",

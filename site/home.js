@@ -10,6 +10,16 @@ const $ = (id) => document.getElementById(id);
 const hero = $('hero'), stage = $('stage');
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+// The clip of the build in Fusion is fetched and played once it comes into view, and pauses when it leaves.
+// A reader who asked for less motion starts it with its own controls.
+const clip = $('fusion-clip');
+if (clip && !still && typeof IntersectionObserver !== 'undefined') {
+  new IntersectionObserver(([entry]) => {
+    if (entry.isIntersecting) clip.play().catch(() => {});
+    else clip.pause();
+  }, { threshold: 0.35 }).observe(clip);
+}
+
 async function start() {
   const data = await (await fetch(new URL(hero.dataset.src, location.href))).json();
   const xs = data.x.values, ys = data.y.values;

@@ -19,7 +19,9 @@ build downloads them into `site/.pyodide/` (or the folder in `BONES_PYODIDE_CACH
 The sources of the homepage are in `site/`: `home.html` is the page with `{{name}}` slots, `home.json` holds the
 texts of both languages, the style `home.css` and the scripts `home.js`, `blend.js` and `lineup.js` are copied as they
 are. `site/img/` holds the pictures; `tools/site_pictures.cjs` takes them from the built site. `og.html` is the card
-that link previews show; the same tool saves it as `img/og-<language>.jpg`.
+that link previews show; the same tool saves it as `img/og-<language>.jpg`. `img/fusion-build.mp4` and its poster
+are viewport pictures from Autodesk Fusion, taken while the build script ran, then while five configuration rows
+were activated and `thigh_len` was made longer.
 """
 
 from __future__ import annotations

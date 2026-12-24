@@ -146,8 +146,12 @@ def test_pages_render_in_both_languages(tool, hero, tmp_path):
     assert en.count("data-key=") == 4 and 'data-run="Run physics"' in en and 'data-stop="结束仿真"' in zh
     assert 'data-sim="data/hero_sim_"' in en and 'data-sim="../data/hero_sim_"' in zh
     assert 'id="lineup" data-src="builder/data/" data-open="builder/index.html?lang=en"' in en
-    for picture in re.findall(r'src="(img/[^"]+)"', en):
+    for picture in re.findall(r'(?:src|poster)="(img/[^"]+)"', en):
         assert (tmp_path / picture).is_file(), picture
+    # the clip of the build in Fusion, the report of its comparison with MuJoCo and the link to that chapter
+    assert 'src="img/fusion-build.mp4" poster="img/fusion-build.jpg"' in en and "../img/fusion-build.mp4" in zh
+    assert "frames: 70 in each row" in en and "frames: 70 in each row" in zh
+    assert 'href="docs/en/user/fusion.html"' in en and 'href="../docs/zh/user/fusion.html"' in zh
 
 
 def _jpeg_size(path):
