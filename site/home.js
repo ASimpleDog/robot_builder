@@ -19,6 +19,20 @@ async function start() {
   // the simulation: the running model, the keys that are down, how far the camera went with the robot
   const P = { on: false, loading: false, failed: false, seq: 0, sim: null, lib: null, packs: new Map(), acc: 0, last: null, moved: [0, 0], held: new Set(), timer: 0, seen: true, fell: false };
 
+  // The button to the builder takes the robot along as it stands here. The builder opens it as a design of the
+  // reader's own (the #my=... part of the address, read by builder/app.js).
+  const toBuilder = $('open-builder');
+  toBuilder?.addEventListener('click', () => {
+    const o = {}, m = {};
+    if (Math.abs(state.x - data.x.start) > 0.05) o[data.x.name] = +state.x.toFixed(1);
+    if (Math.abs(state.y - data.y.start) > 0.05) o[data.y.name] = +state.y.toFixed(1);
+    if (data.motors[state.m].name !== data.start_motor) m[data.start_motor] = { file: data.motors[state.m].name };
+    const url = new URL(toBuilder.href);
+    const text = JSON.stringify({ b: data.robot, o, m });
+    url.hash = Object.keys(o).length + Object.keys(m).length ? `my=${btoa(text).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')}` : '';
+    toBuilder.href = url.href;
+  });
+
   function sceneOf(m) {
     const [i, u] = node(xs, state.x), [j, v] = node(ys, state.y), g = cells[m], n = xs.length;
     return mix(mix(g[j * n + i], g[j * n + i + 1], u), mix(g[(j + 1) * n + i], g[(j + 1) * n + i + 1], u), v);

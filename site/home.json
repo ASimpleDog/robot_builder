@@ -34,7 +34,7 @@
     "mass": {"en": "Mass", "zh": "质量"},
     "height": {"en": "Trunk above ground", "zh": "机身离地"},
     "torque": {"en": "Peak torque", "zh": "峰值扭矩"},
-    "cta_builder": {"en": "Open the builder", "zh": "打开 Builder"},
+    "cta_builder": {"en": "Continue in the builder", "zh": "到 Builder 接着改"},
     "cta_docs": {"en": "Read the docs", "zh": "看文档"},
     "hero_caption": {"en": "ASimpleDog, 16 motors. Drag the robot to turn it.", "zh": "ASimpleDog，16 台电机。拖动机器人可以旋转。"},
     "sim_label": {"en": "Physics simulation", "zh": "物理仿真"},
@@ -97,8 +97,8 @@
     "use_h": {"en": "Where to go next", "zh": "接下来看哪里"},
     "way_builder": {"en": "Builder", "zh": "Builder"},
     "way_builder_p": {
-      "en": "The web viewer of the package. It shows each robot, lines them up at one scale and runs a MuJoCo simulation in the browser.",
-      "zh": "包自带的网页查看器。可以看每台机器人，把它们按同一比例排开，还能在浏览器里跑 MuJoCo 仿真。"
+      "en": "Start from ASimpleDog or any robot of the library, then change its lengths and motors. Your robot gets a name and a link to share, runs in a MuJoCo simulation in the browser and exports as MJCF, URDF or a robot file.",
+      "zh": "从 ASimpleDog 或库里任意一台机器人开始，改尺寸、换电机，搭出自己的一台。可以起名字、把链接发给别人、在浏览器里跑 MuJoCo 仿真，也可以导出 MJCF、URDF 和机器人文件。"
     },
     "way_motors": {"en": "Actuator library", "zh": "电机库"},
     "way_motors_p": {
@@ -129,7 +129,7 @@
     "paper_link": {"en": "Read the paper", "zh": "看论文"},
 
     "inst_h": {"en": "Install", "zh": "安装"},
-    "inst_p": {"en": "You need Python 3.11 or later and uv. The last command opens the builder on your computer, where every value can be changed.", "zh": "需要 Python 3.11 或更高版本，以及 uv。最后一条命令在本机打开 Builder，所有数值都可以改。"},
+    "inst_p": {"en": "You need Python 3.11 or later and uv. The last command opens the builder on your computer. There it also saves a robot into your library and opens it in MuJoCo Studio.", "zh": "需要 Python 3.11 或更高版本，以及 uv。最后一条命令在本机打开 Builder，在这里还能把机器人存进自己的库，或者用 MuJoCo Studio 打开。"},
     "licence": {"en": "MIT or Apache-2.0", "zh": "MIT 或 Apache-2.0"}
   }
 }
