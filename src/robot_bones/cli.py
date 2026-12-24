@@ -127,7 +127,13 @@ def cmd_check(a):
 def cmd_import(a):
     from .importer import import_model
 
-    path = import_model(a.xml, a.name, label=a.label, skin=not a.no_skin)
+    motors = {}
+    for item in a.motor:
+        joint, sep, motor = item.partition("=")
+        if not (joint and sep and motor):
+            raise SpecError(f"--motor takes JOINT=MOTOR, got '{item}'")
+        motors[joint] = motor
+    path = import_model(a.xml, a.name, label=a.label, skin=not a.no_skin, motors=motors)
     print(f"wrote {path}")
 
 
@@ -353,6 +359,13 @@ def main(argv=None):
     s.add_argument("name")
     s.add_argument("--label")
     s.add_argument("--no-skin", action="store_true")
+    s.add_argument(
+        "--motor",
+        action="append",
+        default=[],
+        metavar="JOINT=MOTOR",
+        help="put this motor of the library on the joints whose name matches the regular expression JOINT",
+    )
     s.set_defaults(fn=cmd_import)
     s = sub.add_parser("urdf", help="write URDF and an actuator table")
     common(s)

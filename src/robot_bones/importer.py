@@ -17,6 +17,7 @@ from pathlib import Path
 import mujoco
 import numpy as np
 
+from .catalog import load_motor
 from .motors import generic_motor
 from .spec import library_dirs
 from .texts import FOOT_RADIUS, foot_offset_desc, offset_desc
@@ -243,6 +244,7 @@ def import_model(
     ignore=None,
     init=None,
     motor_mass="source",
+    motors=None,
     verbose=False,
 ) -> Path:
     """Write ``robots/<name>.yaml`` (and ``skins/<name>.rgsk``) from the model at ``xml``.
@@ -254,6 +256,8 @@ def import_model(
     ``label`` and ``description`` are English; ``zh`` gives their Chinese texts as a dict with the same two keys.
     Every motor sits on its joint. ``motor_mass="source"`` makes a motor lighter where its link would otherwise
     balance nearer to the joint than the source link does; ``"torque"`` keeps the mass that the torque gives.
+    ``motors`` maps a regular expression on the joint name to a motor of the library: those joints get that motor
+    with its own size, mass and torque instead of one estimated from the peak torque.
     """
     m = load_source(xml)
     d = mujoco.MjData(m)
@@ -368,10 +372,19 @@ def import_model(
         while a in alias.values():
             a += "b"
         alias[t] = a
+    library = motors or {}
     motors = {a: generic_motor(a, t) for t, a in alias.items()}
     lighter = {}  # (peak torque, mass) -> alias of a motor that is lighter than the trend says, see ``lighten``
+    chosen = set()  # motors of the library that ``motors`` puts on joints; nothing below changes their mass
     for n in nodes:
         n.motor = alias[round(n.tau, 2)]
+        for pattern, file in library.items():
+            if re.search(pattern, n.name):
+                n.motor = file
+                if file not in chosen:
+                    chosen.add(file)
+                    motors[file] = load_motor(file)
+                break
 
     # feet: lowest colliding geom of each leaf link, if it is near the robot's lowest point
     def geom_low(g):
@@ -510,11 +523,23 @@ def import_model(
             if n.src_mass <= 0 or load <= room:
                 continue
             mine = {id(c.canon or c): (c.canon or c) for c in ([] if n is base else [n]) + carried(n)}
-            for c in mine.values():
-                weigh(c, mmass(c) * room / load)
+            free = [c for c in mine.values() if c.motor not in chosen]
+            fixed = load - sum(part(n, c) for c in mine.values() if c.motor not in chosen)
+            if not free or room <= fixed:
+                continue
+            for c in free:
+                weigh(c, mmass(c) * (room - fixed) / (load - fixed))
                 changed.append(c.name)
             settle()
         return sorted(set(changed))
+
+    def part(link: Node, c: Node):
+        """Mass that the motor of joint ``c`` and of its mirrored copies puts on ``link``, kg."""
+        kg = 0.0
+        for x in ([] if link is base else [link]) + carried(link):
+            if (x.canon or x) is c:
+                kg += mmass(x) * (rfrac(x) if x is link else 1.0 - rfrac(x))
+        return kg
 
     def weigh(c: Node, kg: float):
         """Give joint ``c`` a motor of its peak torque that weighs ``kg`` (not less than 5 g)."""
@@ -558,6 +583,8 @@ def import_model(
             if len(mine) != 1 or len(carried(n)) != 1 or own_mass < 0.002:
                 continue
             c = mine[0]
+            if c.motor in chosen:
+                continue
             left = (n.src_com - com) * mass  # first moment that is still missing, kg mm
             if float(np.linalg.norm(left)) < mass:  # the centre of mass is within 1 mm
                 continue
@@ -877,6 +904,9 @@ def import_model(
             if users:
                 given = "" if kg is None else f", mass: {_n(kg, 3)}"
                 out.append(f"  {a}: {{generic: {{tau_peak: {_n(t, 2)}{given}}}}}   # {users} joints")
+        for a in sorted(chosen):
+            users = sum(1 for n in nodes if n.motor == a)
+            out.append(f"  {a}: {{file: {a}}}   # {users} joints")
         if any(v for v in templates.values()):
             out.append("templates:")
             for tn, tl in templates.items():
