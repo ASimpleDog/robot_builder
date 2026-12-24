@@ -264,7 +264,10 @@ async function openRobot(name, { keep = false, look = !keep, own = false } = {})
 }
 
 function applyScene(sc, fresh) {
-  const pose = fresh ? S.pose : { ...(view ? view.pose() : {}), ...S.pose };
+  // A joint that was turned away from its home angle keeps its angle. The others take the home angle of the new
+  // scene, which a parameter such as hip_rotation can change.
+  const turned = view ? Object.fromEntries(view.joints.filter((j) => Math.abs(j.q - (j.init || 0)) > 1e-6).map((j) => [j.name, j.q])) : {};
+  const pose = fresh ? S.pose : { ...turned, ...S.pose };
   if (S.demo && !fresh && view) Object.assign(pose, view.pose());
   S.scene = sc;
   viewer.clear();
