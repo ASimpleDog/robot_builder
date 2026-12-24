@@ -247,6 +247,7 @@ def import_model(
     motor_mass="source",
     motors=None,
     damping="motor",
+    servo_gain=1.0,
     slide="mass",
     verbose=False,
 ) -> Path:
@@ -263,6 +264,8 @@ def import_model(
     with its own size, mass and torque instead of one estimated from the peak torque.
     ``damping="motor"`` leaves the damping of a joint to its motor; ``"source"`` gives each joint the damping of
     the source joint (N*m*s/rad), also where that is zero.
+    ``servo_gain`` multiplies the gains that the peak torque of a motor gives the servo of its joint. It is
+    written as the option ``servo_gain`` of the robot file.
     ``slide`` says how far a motor is slid along its axis. ``"mass"``: until the link that carries it balances
     where the source link does. ``"link"``: until the motor is centred on the link that carries it, as in an arm
     built from joint modules; the links then say where their own mass is centred.
@@ -271,6 +274,8 @@ def import_model(
         raise ValueError(f"damping is 'motor' or 'source', not {damping!r}")
     if slide not in ("mass", "link"):
         raise ValueError(f"slide is 'mass' or 'link', not {slide!r}")
+    if not float(servo_gain) > 0:
+        raise ValueError(f"servo_gain is a positive number, not {servo_gain!r}")
     m = load_source(xml)
     d = mujoco.MjData(m)
     mujoco.mj_forward(m, d)
@@ -907,6 +912,8 @@ def import_model(
         ]
         if not floating:
             opts.append(f"base_height: {_n(p0[2] * 1000, 1)}")
+        if abs(float(servo_gain) - 1.0) > 1e-9:
+            opts.append(f"servo_gain: {_n(servo_gain)}")
         out.append(f"options: {{{', '.join(opts)}}}")
         out.append("params:")
         w = max(len(p[0]) for p in params) if params else 4

@@ -24,6 +24,8 @@ BSD = "BSD-3-Clause"
 ANYMAL_STAND = {"F_HFE": 23, "F_KFE": -46, "H_HFE": -23, "H_KFE": 46}  # the usual X stance, degrees
 # Five sources state the damping of their joints, and those robots keep it (damping="source").
 # The other four have none on the joints, and their joints take the damping of the motors.
+# Spot has servo_gain=3. It stands on about 40 % of its peak torques, the other quadrupeds on about 20 %. With
+# the gains that the peak torques give, it sinks 12 cm at the home pose and its rear knee motors touch the ground.
 ROBOTS = [
     dict(
         name="go2",
@@ -101,6 +103,7 @@ ROBOTS = [
         label="Boston Dynamics Spot",
         order=25,
         tau={"_h[xy]$": 45.0, "_kn$": 115.0},
+        servo_gain=3.0,
         source="MuJoCo Menagerie boston_dynamics_spot",
         license=BSD,
         description=(

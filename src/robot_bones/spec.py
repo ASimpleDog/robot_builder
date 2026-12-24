@@ -239,6 +239,7 @@ DEFAULT_OPTIONS = {
     "collide_links": False,  # step 1: mechanism only, the parts pass through each other
     "ground_contact": True,  # a floating robot's trunk, links and motors still rest on the ground when it falls over
     "foot_friction": 0.8,
+    "servo_gain": 1.0,  # multiplies the kp and kd that a motor's peak torque gives its joint
 }
 
 
@@ -653,6 +654,9 @@ def resolve(
     opts = dict(DEFAULT_OPTIONS)
     opts.update(spec.get("options") or {})
     opts.update(options or {})
+    gain = opts.get("servo_gain")
+    if isinstance(gain, bool) or not isinstance(gain, int | float) or not gain > 0:
+        raise SpecError(f"option servo_gain: {gain!r} is not a positive number")
 
     motor_defs = dict(spec.get("motors") or {})
     used = set()

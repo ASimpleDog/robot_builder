@@ -101,6 +101,7 @@ class _Builder:
         self.terrain = terrain
         self.roles, self.owners = {}, {}
         self.collide_links = bool(robot.options.get("collide_links"))
+        self.servo_gain = float(robot.options.get("servo_gain", 1.0))
         # A robot on a fixed base has no contact shapes. The answer comes from the robot file and not from
         # ``floating``: a model built with its base held, as the viewer builds it, says which shapes collide in
         # the model that is exported.
@@ -251,10 +252,10 @@ class _Builder:
                 child.add_joint(**kw)
                 tau = float(m.properties["tau_peak"])
                 a = self.s.add_actuator(name=j.name, target=j.name, trntype=mujoco.mjtTrn.mjTRN_JOINT)
-                # position servo; default gains follow Draft's scaling with peak torque
+                # position servo; default gains follow Draft's scaling with peak torque, times the robot's servo_gain
                 a.set_to_position(
-                    kp=float(j.kp if j.kp is not None else 1.43 * tau),
-                    kv=float(j.kd if j.kd is not None else 0.071 * tau),
+                    kp=float(j.kp if j.kp is not None else 1.43 * tau * self.servo_gain),
+                    kv=float(j.kd if j.kd is not None else 0.071 * tau * self.servo_gain),
                 )
                 a.forcelimited = True
                 a.forcerange = [-tau, tau]

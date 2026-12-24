@@ -105,6 +105,27 @@ bones import go2.xml go2 --motor calf=rs10p --damping source
 
 Python 里写 `import_model(xml, name, damping="source")`。
 
+关节伺服的增益按电机的峰值扭矩取。`--servo-gain K` 把增益乘 K，并在机器人文件里写上选项 `servo_gain`。
+`spot` 导入时用的是 3。下表是各台四足在平地上把伺服目标定在初始姿态、过 5 s 之后的情况。
+
+| 机器人 | `servo_gain` | 机身下沉 | 关节最大扭矩占上限 |
+| --- | --- | --- | --- |
+| `asimpledog` | 1 | 2.2 cm | 28 % |
+| `go2` | 1 | 2.5 cm | 19 % |
+| `b2` | 1 | 3.1 cm | 23 % |
+| `anymal_b` | 1 | 3.2 cm | 27 % |
+| `anymal_c` | 1 | 2.2 cm | 18 % |
+| `mini_cheetah` | 1 | 2.1 cm | 22 % |
+| `spot` | 3 | 2.3 cm | 42 % |
+
+`servo_gain` 为 1 时，Spot 下沉 12.0 cm，后腿膝关节的电机碰到地面。
+
+```bash
+bones import spot.xml spot --servo-gain 3
+```
+
+Python 里写 `import_model(xml, name, servo_gain=3)`。
+
 `ur5e` 是关节模组串起来的机械臂，每台电机都装在带它的那根连杆的端头里。
 加上 `--slide link`，导入器把每台电机居中放在带它的连杆上，不再为了质心去移动电机，
 各连杆的质心由连杆的 `com` 给出。

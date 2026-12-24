@@ -24,7 +24,7 @@ meta:
     hr_hx: [-297.85, -55, 0, 1, 0, 0]
     hr_hy: [-297.85, -165.8, 0, 0, 1, 0]
     hr_kn: [-272.85, -165.8, -320, 0, 1, 0]
-options: {floating: true, mirror_axes: false, rod_diameter: 19.4, ball_scale: 0.9}
+options: {floating: true, mirror_axes: false, rod_diameter: 19.4, ball_scale: 0.9, servo_gain: 3}
 params:
   hx_x:         {value: 297.85, min: 148.9, max: 476.6, desc: x offset of the hx axis from the base origin, group: Leg}
   hx_y:         {value: 55, min: 27.5, max: 88, desc: y offset of the hx axis from the base origin, group: Leg}

@@ -203,6 +203,7 @@ Use a preset with `Design.load("asimpledog", preset="circular_030")` or `--prese
 | `ground_contact` | `true` | Trunk, links, motors and the phone touch the ground. See [contact](#contact). |
 | `collide_links` | `false` | Parts of the robot collide with each other. |
 | `foot_friction` | `0.8` | Friction coefficient of the feet. |
+| `servo_gain` | `1` | Multiplies the `kp` and `kd` that the motors give the joints. See [motors](motors.md). |
 
 ## Optional parts and files that extend other files
 

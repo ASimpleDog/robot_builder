@@ -134,7 +134,14 @@ def cmd_import(a):
             raise SpecError(f"--motor takes JOINT=MOTOR, got '{item}'")
         motors[joint] = motor
     path = import_model(
-        a.xml, a.name, label=a.label, skin=not a.no_skin, motors=motors, damping=a.damping, slide=a.slide
+        a.xml,
+        a.name,
+        label=a.label,
+        skin=not a.no_skin,
+        motors=motors,
+        damping=a.damping,
+        servo_gain=a.servo_gain,
+        slide=a.slide,
     )
     print(f"wrote {path}")
 
@@ -373,6 +380,13 @@ def main(argv=None):
         choices=["motor", "source"],
         default="motor",
         help="where the damping of a joint comes from: its motor (default) or the joint of the source model",
+    )
+    s.add_argument(
+        "--servo-gain",
+        type=float,
+        default=1.0,
+        metavar="K",
+        help="multiply the kp and kd that the motors give the joint servos by K (default 1)",
     )
     s.add_argument(
         "--slide",

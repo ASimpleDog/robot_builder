@@ -94,6 +94,27 @@ def test_geoms_joints_links_and_sites_have_names_of_their_own(name):
     assert {n: k for n, k in seen.items() if len(k) > 1} == {}
 
 
+@pytest.mark.parametrize("name", ["asimpledog", "go2", "b2", "anymal_b", "anymal_c", "mini_cheetah", "spot"])
+def test_quadrupeds_hold_their_home_pose(name):
+    """With every servo target at the home pose a quadruped stays up for 3 s on flat ground: the base sinks less
+    than 4 cm and nothing but the feet touches the ground. Spot stands on about twice the share of its peak torques
+    that the others need, and has ``servo_gain: 3`` for it."""
+    b = build(resolve(load_spec(name)), scene=True)
+    m, d = b.model, mujoco.MjData(b.model)
+    d.qpos[:] = b.home_qpos()
+    d.ctrl[:] = [d.qpos[m.jnt_qposadr[m.actuator_trnid[a, 0]]] for a in range(m.nu)]
+    mujoco.mj_forward(m, d)
+    z0, touched = float(d.qpos[2]), set()
+    for _ in range(round(3.0 / m.opt.timestep)):
+        mujoco.mj_step(m, d)
+        for c in d.contact[: d.ncon]:
+            for g in (c.geom1, c.geom2):
+                if m.geom_bodyid[g] > 0 and not m.geom(g).name.endswith("_foot"):
+                    touched.add(m.geom(g).name)
+    assert touched == set()
+    assert z0 - float(d.qpos[2]) < 0.04
+
+
 @pytest.mark.parametrize("name", [n for n in list_robots() if (load_spec(n).get("meta") or {}).get("source_joints")])
 def test_benchmark_axes_match_source(name):
     """Every joint axis of an imported robot is where the source model has it."""

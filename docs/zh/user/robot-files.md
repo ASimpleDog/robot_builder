@@ -202,6 +202,7 @@ presets:
 | `ground_contact` | `true` | 机身、连杆、电机和手机会碰到地面，见[接触](#contact)。 |
 | `collide_links` | `false` | 机器人自己的零件之间发生碰撞。 |
 | `foot_friction` | `0.8` | 足端的摩擦系数。 |
+| `servo_gain` | `1` | 电机给关节的 `kp` 和 `kd` 都乘上它，见[电机](motors.md)。 |
 
 ## 可选部件，以及在别的文件基础上改
 

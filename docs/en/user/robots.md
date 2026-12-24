@@ -107,6 +107,28 @@ bones import go2.xml go2 --motor calf=rs10p --damping source
 
 In Python this is `import_model(xml, name, damping="source")`.
 
+The servo gains of a joint follow the peak torque of its motor. `--servo-gain K` multiplies them by K
+and writes the option `servo_gain` into the robot file. `spot` is imported with 3.
+The table shows each quadruped after 5 s on flat ground with every servo target at the home pose.
+
+| Robot | `servo_gain` | Base sinks | Largest joint torque, share of the limit |
+| --- | --- | --- | --- |
+| `asimpledog` | 1 | 2.2 cm | 28 % |
+| `go2` | 1 | 2.5 cm | 19 % |
+| `b2` | 1 | 3.1 cm | 23 % |
+| `anymal_b` | 1 | 3.2 cm | 27 % |
+| `anymal_c` | 1 | 2.2 cm | 18 % |
+| `mini_cheetah` | 1 | 2.1 cm | 22 % |
+| `spot` | 3 | 2.3 cm | 42 % |
+
+With `servo_gain` 1, Spot sinks 12.0 cm and its rear knee motors reach the ground.
+
+```bash
+bones import spot.xml spot --servo-gain 3
+```
+
+In Python this is `import_model(xml, name, servo_gain=3)`.
+
 `ur5e` is an arm of joint modules: each motor sits in the end of the link that carries it.
 With `--slide link` the importer centres every motor on the link that carries it and does not move it for the centre of mass.
 The links' `com` then holds the centre of mass of each link.

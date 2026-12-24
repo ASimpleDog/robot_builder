@@ -5,7 +5,7 @@ import mujoco
 import numpy as np
 import pytest
 
-from robot_bones import build, load_motor, load_spec, resolve
+from robot_bones import SpecError, build, load_motor, load_spec, resolve
 from robot_bones.cli import main
 from robot_bones.importer import import_model
 from robot_bones.urdf import actuator_table, to_urdf
@@ -152,7 +152,48 @@ def test_import_command_takes_the_damping_option(tmp_path, monkeypatch):
     assert "damping: 1.5" in (tmp_path / "home" / "robots" / "damped_leg.yaml").read_text(encoding="utf-8")
 
 
+def _gains(m):
+    out = {}
+    for a in range(m.nu):
+        joint = m.joint(m.actuator_trnid[a, 0]).name
+        out[f"{joint} kp"], out[f"{joint} kd"] = float(m.actuator_gainprm[a, 0]), float(-m.actuator_biasprm[a, 2])
+    return out
+
+
+def test_servo_gain_multiplies_the_gains_the_motors_give(tmp_path):
+    """The motors give kp = 1.43 * tau_peak and kd = 0.071 * tau_peak. The option ``servo_gain`` multiplies both.
+    A joint that states its own ``kp`` and ``kd`` keeps them."""
+    rule = {"hip kp": 1.43 * 30, "hip kd": 0.071 * 30, "knee kp": 1.43 * 40, "knee kd": 0.071 * 40}
+    spec, _, m = _import(tmp_path)
+    assert "servo_gain" not in (tmp_path / "robots" / "leg.yaml").read_text(encoding="utf-8")
+    assert _gains(m) == pytest.approx(rule)
+    spec, _, m = _import(tmp_path, servo_gain=3)
+    assert spec["options"]["servo_gain"] == 3
+    assert _gains(m) == pytest.approx({k: 3 * v for k, v in rule.items()})
+    spec["base"]["children"][0].update(kp=100, kd=5)
+    stated = {"hip kp": 100, "hip kd": 5, "knee kp": 3 * 1.43 * 40, "knee kd": 3 * 0.071 * 40}
+    assert _gains(build(resolve(spec), scene=False).model) == pytest.approx(stated)
+    with pytest.raises(ValueError, match="servo_gain"):
+        _import(tmp_path, servo_gain=0)
+    with pytest.raises(SpecError, match="servo_gain"):
+        resolve(spec, options={"servo_gain": -1})
+
+
+def test_import_command_takes_the_servo_gain_option(tmp_path, monkeypatch):
+    monkeypatch.setenv("BONES_HOME", str(tmp_path / "home"))
+    src = tmp_path / "leg.xml"
+    src.write_text(LEG, encoding="utf-8")
+    assert main(["import", str(src), "leg", "--no-skin", "--servo-gain", "2.5"]) == 0
+    assert "servo_gain: 2.5" in (tmp_path / "home" / "robots" / "leg.yaml").read_text(encoding="utf-8")
+
+
 SOURCE_DAMPING = {"go2": 2.0, "b2": 1.0, "anymal_b": 1.0, "anymal_c": 1.0, "tron1": 0.01}
+
+
+def test_spot_is_the_benchmark_robot_with_a_servo_gain():
+    names = [*SOURCE_DAMPING, "mini_cheetah", "spot", "g1", "ur5e"]
+    gains = {n: load_spec(n).get("options", {}).get("servo_gain", 1) for n in names}
+    assert {n: g for n, g in gains.items() if g != 1} == {"spot": 3}
 
 
 @pytest.mark.parametrize("name", [*SOURCE_DAMPING, "mini_cheetah", "spot", "g1", "ur5e"])

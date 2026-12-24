@@ -59,7 +59,8 @@ When the joint turns, the marker moves away from the zero line on the body.
 | `damping`, `frictionloss` | Damping and friction of the joint. | 0.05 N·m·s/rad, 0.15 N·m |
 
 Each joint gets a position servo with `kp = 1.43 * tau_peak` and `kd = 0.071 * tau_peak`.
-To use other gains, give `kp` and `kd` on the joint in the robot file.
+The option `servo_gain` of the robot file multiplies both on every joint of the robot.
+To use other gains on one joint, give `kp` and `kd` on that joint in the robot file.
 A joint can give `damping` too, in N·m·s/rad. It replaces the damping of the motor on that joint.
 
 ## The motor library
