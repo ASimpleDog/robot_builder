@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title data-en="Bones: parametric robot generator">Bones 参数化机器人生成器</title>
-<meta name="description" content="Bones builder：选一台机器人，改尺寸和电机，在浏览器里看三维模型，跑 MuJoCo 仿真。Bones builder: pick a robot, change its dimensions and motors, view it in 3D and run a MuJoCo simulation in the browser.">
+<meta name="description" content="Bones builder：从一台机器人开始，改尺寸和电机，搭出自己的机器人，在浏览器里看三维模型，跑 MuJoCo 仿真。Bones builder: start from a robot, change its dimensions and motors to build your own, view it in 3D and run a MuJoCo simulation in the browser.">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="alternate icon" href="favicon.png" type="image/png">
 <link rel="stylesheet" href="style.css">
@@ -33,10 +33,11 @@
           <button id="btn-mjcf" role="menuitem">MJCF</button>
           <button id="btn-urdf" role="menuitem">URDF</button>
           <button id="btn-yaml" role="menuitem">YAML</button>
-          <button id="btn-save" role="menuitem" class="sep" data-en="Save robot file">保存到规格文件</button>
+          <button id="btn-save" role="menuitem" class="sep server" data-en="Save robot file">保存到规格文件</button>
         </div>
       </div>
-      <button id="btn-studio" class="primary live" data-en="Open in MuJoCo Studio">在 MuJoCo Studio 打开</button>
+      <button id="btn-share" title="复制这台机器人的链接" data-en-title="Copy a link to this robot" data-en="Share">分享</button>
+      <button id="btn-studio" class="primary server" data-en="Open in MuJoCo Studio">在 MuJoCo Studio 打开</button>
       <button id="btn-lang" class="lang" lang="en" title="English" aria-label="English">EN</button>
     </div>
   </header>

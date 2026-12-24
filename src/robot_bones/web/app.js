@@ -1,9 +1,11 @@
-// Editor UI. The Python server is the generator; this page only draws what it returns.
+// Editor UI. The Python package is the generator; this page only draws what it returns. The generator is the local
+// server (`bones serve`) or, in a copy hosted as plain files, the same package run in the page (py.js).
 import { Viewer, parseSkin, ROLE_LABEL, T, SIGNAL } from './viewer.js';
 import { loadMujoco, Sim, Gait, withTerrain, flatStiffness, trotTrial, logCsv, logSummary } from './sim.js';
 import { LANG, tr, localize, setLanguage, translatePage } from './i18n.js';
 
 const ST = window.__STATIC__ || null;
+const RO = !!ST && !ST.py;   // a static copy without Python: what needs the generator cannot change
 const $ = (s) => document.querySelector(s);
 const deg = (r) => (r * 180) / Math.PI, rad = (d) => (d * Math.PI) / 180;
 const fmt = (v, n = 2) => (Math.abs(v) >= 1000 || Number.isInteger(v) ? String(Math.round(v * 100) / 100) : (+v.toFixed(n)).toString());
@@ -45,6 +47,7 @@ const CAM_LABEL = { main: tr('主摄 24 mm'), ultrawide: tr('超广角 13 mm'), 
 const S = {
   robots: [], name: '', scene: null, overrides: {}, motors: {}, preset: '', pose: {}, sel: null,
   library: [], libFilter: { tau: '', mass: '' }, rerender: false,
+  design: null,
   mode: 'edit', tab: 'params', demo: false, skinMix: 0, skins: new Map(),
   vis: { motors: true, links: true, edges: true, sites: false, frames: false, pip: false, frustum: false },
   names: false,
@@ -59,7 +62,9 @@ const S = {
 const viewer = new Viewer($('#view'));
 let view = null;
 const refs = { params: {}, motors: {}, joints: {} };
+const tour = { on: false, i: 0, tok: 0, paused: false, touched: false, saved: null };
 if (ST) document.body.classList.add('static');
+if (ST?.py) document.body.classList.add('python');
 translatePage();
 if (ST?.home) { // inside the project site, the name in the top bar leads to the homepage
   const brand = $('.brand'), link = document.createElement('a');
@@ -89,10 +94,13 @@ function stext(file) {
   return sfiles.get(file);
 }
 async function sget(file) { return JSON.parse(await stext(file)); }
+// A request that asks for a robot as its file gives it: the baked files answer it. Any other needs the generator.
+const plain = (b) => !Object.keys(b.overrides || {}).length && !Object.keys(b.motors || {}).length && !Object.keys(b.options || {}).length;
 async function staticApi(path, body) {
   if (path === '/api/robots') return sget('robots.json');
   if (path === '/api/motors') return sget('motors.json');
   if (path === '/api/build') {
+    if (ST.py && !plain(body)) return pyApi(path, body);
     const file = body.preset ? `preset_${body.name}_${body.preset}` : `scene_${body.name}`;
     return sget(`${file}.json`);
   }
@@ -100,21 +108,51 @@ async function staticApi(path, body) {
     const { robots } = await sget('robots.json');
     return { robots: await Promise.all(robots.filter((r) => r.kind !== 'demo' && r.lineup !== false).map((r) => sget(`scene_${r.name}.json`))) };
   }
+  // Variants, the design map and terrain: the baked files hold one answer each, for a library robot as it is and
+  // the settings the page starts with. With the generator in the page, any other request goes to it.
   if (path === '/api/variations') {
     const { robots } = await sget('robots.json');
-    return robots.find((r) => r.name === body.name)?.variants ? sget(`variants_${body.name}.json`) : { variants: [] };
+    const has = robots.find((r) => r.name === body.name)?.variants;
+    if (ST.py && !(has && plain(body) && body.n === 12 && body.spread === 0.25 && body.seed === 1)) return pyApi(path, body);
+    return has ? { ...await sget(`variants_${body.name}.json`), baked: true } : { variants: [] };
   }
-  if (path === '/api/designmap') {                           // one prebuilt map per robot; each cell is stored as its difference from the first
+  if (path === '/api/designmap') {                           // each cell of the baked map is stored as its difference from the first
     const { robots } = await sget('robots.json');
-    if (!robots.find((r) => r.name === body.name)?.designmap) return { cells: [] };
-    const m = await sget(`designmap_${body.name}.json`);
+    const m = robots.find((r) => r.name === body.name)?.designmap ? await sget(`designmap_${body.name}.json`) : null;
+    const fits = m && plain(body) && body.nx === m.x.values.length && body.spread === 0.3 && (!body.px || body.px === m.x.name) && (!body.py || body.py === m.y.name);
+    if (ST.py && !fits) return pyApi(path, body);
+    if (!m) return { cells: [] };
     const open = (d) => { const sc = { ...m.base }; for (const [k, v] of Object.entries(d)) sc[k] = 'all' in v ? v.all : m.base[k].map((x, i) => (i in v.at ? v.at[i] : x)); return sc; };
-    return { ...m, cells: m.cells.map((c) => ({ overrides: c.overrides, scene: open(c.d) })) };
+    return { ...m, baked: true, cells: m.cells.map((c) => ({ overrides: c.overrides, scene: open(c.d) })) };
   }
-  if (path === '/api/terrain') return sget(`terrain_${body.type}.json`);
-  if (path === '/api/export' && body.format === 'mjcf') return { text: await stext(`sim_${body.name}${body.preset ? `_${body.preset}` : ''}.xml`) };
+  if (path === '/api/terrain') return ST.py && (body.difficulty !== 0.5 || body.seed) ? pyApi(path, body) : sget(`terrain_${body.type}.json`);
+  if (path === '/api/export') {
+    if (body.format === 'mjcf' && (!ST.py || (plain(body) && !body.terrain))) return { text: await stext(`sim_${body.name}${body.preset ? `_${body.preset}` : ''}.xml`) };
+    if (ST.py) return pyApi(path, body);
+  }
   throw new Error(tr('这个页面是只读快照，请在本地运行编辑器'));
 }
+// The generator in the page (py.js, a worker): started by the first request that the baked files cannot answer.
+const py = { worker: null, calls: new Map(), n: 0, ready: false };
+function pyApi(path, body) {
+  if (!py.worker) {
+    py.worker = new Worker(new URL('./py.js', import.meta.url), { type: 'module' });
+    py.worker.onmessage = ({ data }) => { py.ready = true; const done = py.calls.get(data.id); py.calls.delete(data.id); done?.(data.text); };
+    py.worker.onerror = (e) => {
+      for (const done of py.calls.values()) done(JSON.stringify({ error: tr`生成器没有启动：${e.message || 'py.js'}` }));
+      py.calls.clear(); py.worker = null;
+    };
+    toast(tr('正在加载生成器（约 10 MB，只需一次）'));
+  }
+  if (!py.ready && path) status(tr('加载生成器'));
+  return new Promise((done, fail) => {
+    const id = ++py.n;
+    py.calls.set(id, (text) => { const j = JSON.parse(text); if (j.error) fail(new Error(j.error)); else done(j); });
+    py.worker.postMessage({ id, dir: new URL(ST.py, location.href).href, path, body: JSON.stringify(body) });
+  });
+}
+// A press or a keystroke in the parameter panel is a sign that a change is coming: start the generator early.
+if (ST?.py) for (const ev of ['pointerdown', 'focusin']) $('.panel').addEventListener(ev, () => { if (!py.worker && S.mode === 'edit') pyApi('', {}).catch(() => {}); }, { once: true });
 function skinPack(name) {   // one download for each skin, also when the robot list and the main view ask at the same time
   if (!S.skins.has(name)) {
     const url = ST ? `${ST.base}skin_${name}.bin` : `/api/skin?name=${encodeURIComponent(name)}`;
@@ -128,7 +166,7 @@ const req = () => ({ name: S.name, overrides: S.overrides, motors: S.motors, pre
 
 let building = false, pending = false;
 function scheduleBuild(force = false) {
-  if (ST && !force) return;
+  if (RO && !force) return;
   pending = true;
   if (!building) runBuild();
 }
@@ -205,15 +243,21 @@ function seg(options, current, on) {
 }
 
 // ---------------------------------------------------------------- robot
-async function openRobot(name, { keep = false } = {}) {
-  if (!keep) { S.overrides = {}; S.motors = {}; S.preset = ''; S.pose = {}; S.sel = null; S.skinMix = 0; Object.assign(S.sim, { stiffUser: null, pinUser: null, gait: 'stand' }); }
+// Open a robot of the library as the start of a new design, or (keep) build the current design again.
+async function openRobot(name, { keep = false, look = !keep } = {}) {
+  if (!keep) {
+    S.overrides = {}; S.motors = {}; S.preset = ''; S.pose = {}; S.sel = null; S.skinMix = 0; Object.assign(S.sim, { stiffUser: null, pinUser: null, gait: 'stand' });
+    S.design = { id: newId(), name: freshName(), named: false };
+  }
   S.name = name;
-  location.hash = name;
+  setAddress();
   renderShelf();
   status(tr('生成中'));
   try {
+    // A design opened before the page's generator has started: show the robot it is based on until the design is built.
+    if (ST?.py && !py.ready && !plain(req())) applyScene(await api('/api/build', { name, preset: S.preset || null }), true);
     const sc = await api('/api/build', req());
-    if (!keep) S.skinMix = sc.has_skin ? 0.5 : 0;
+    if (look) S.skinMix = sc.has_skin ? 0.5 : 0;
     applyScene(sc, true);
     status('');
   } catch (e) { toast(e.message, true); status(tr('出错')); }
@@ -233,7 +277,104 @@ function applyScene(sc, fresh) {
   if (fresh) { renderPanel(); viewer.fit({ immediate: !viewer._fitted }); viewer._fitted = true; } else syncPanel(sc);
   bars = [];
   if (S.sim.on) restartSim();
+  keepDesign();
 }
+
+// ---------------------------------------------------------------- my robots
+// What the visitor builds is a design of their own: a robot of the library to start from, the values changed on
+// it, and a name. A design with a change is kept in the browser (localStorage) and listed first in the robot list.
+// The address of the page carries the current design, so a copied link opens the same robot in another browser.
+const store = {
+  get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* a private window, or the store is full: the page works without */ } },
+};
+const designs = store.get('bones.designs', []).filter((d) => d && d.id && d.base);
+const newId = () => Math.random().toString(36).slice(2, 10);
+function freshName() {
+  const used = new Set(designs.map((d) => d.name));
+  for (let i = 1; ; i++) { const n = i === 1 ? tr('我的机器人') : `${tr('我的机器人')} ${i}`; if (!used.has(n)) return n; }
+}
+const pristine = () => !S.design?.named && !Object.keys(S.overrides).length && !Object.keys(S.motors).length;
+const fileName = (text) => text.trim().toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
+// The name of an exported file, and the name and label its robot file gets: the library's own while nothing changed.
+const exportName = () => (pristine() ? S.name : fileName(S.design.name) || `my_${S.name}`);
+const renamed = () => (pristine() ? null : { label: S.design.name, name: exportName() });
+const pack = (o) => btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(o)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const unpack = (t) => JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(t.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0))));
+const same = (a, b) => JSON.stringify(a || {}) === JSON.stringify(b || {});
+function setAddress() {
+  if (S.mode !== 'edit' || !S.design || tour.on) return;
+  const d = S.design;
+  const hash = pristine() ? S.name : `my=${pack({ i: d.id, n: d.name, b: S.name, o: S.overrides, m: S.motors, p: S.preset || undefined })}`;
+  history.replaceState(null, '', `#${hash}`);
+}
+// Called when a build has landed: keep the design if the visitor has changed or named it.
+let keepT = 0;
+function keepDesign(now = false) {
+  clearTimeout(keepT);
+  const go = () => {
+    const d = S.design;
+    if (!d || tour.on || S.mode !== 'edit') return;
+    setAddress();
+    const i = designs.findIndex((x) => x.id === d.id);
+    if (i < 0 && pristine()) return;
+    const rec = { id: d.id, name: d.name, named: !!d.named, base: S.name, overrides: { ...S.overrides }, motors: structuredClone(S.motors), preset: S.preset || '', pic: i < 0 ? null : designs[i].pic };
+    const fresh = i < 0 || designs[i].name !== rec.name;
+    const redraw = i < 0 || !same(designs[i].overrides, rec.overrides) || !same(designs[i].motors, rec.motors) || designs[i].preset !== rec.preset;
+    if (i < 0) designs.unshift(rec); else designs[i] = rec;
+    store.set('bones.designs', designs); store.set('bones.current', d.id);
+    if (fresh) renderShelf();
+    if (redraw || !rec.pic) pictureSoon();
+  };
+  if (now) go(); else keepT = setTimeout(go, 400);
+}
+// The card of a design shows the design itself, drawn from its parts a moment after the last change.
+let picT = 0;
+function pictureSoon() {
+  clearTimeout(picT);
+  picT = setTimeout(() => {
+    const d = designs.find((x) => x.id === S.design?.id);
+    if (!d || !S.scene || S.mode !== 'edit' || tour.on) return;
+    if (building || pending) { pictureSoon(); return; }
+    const host = h('div', { class: 'pvstage', 'aria-hidden': 'true' });
+    document.body.append(host);
+    const pv = new Viewer(host);
+    try {
+      pv.grid.visible = false;
+      pv.add(S.scene).setVis({ sites: false, axes: false, frames: false });
+      pv.fit({ immediate: true, pad: 0.97, lift: 0.02 });
+      d.pic = pv.snapshot('image/webp', 0.8);
+      store.set('bones.designs', designs);
+      for (const img of document.querySelectorAll('.card .pv')) if (img.parentNode.dataset.design === d.id) img.src = d.pic;
+    } catch (e) { console.warn('design picture', e); } finally { pv.dispose(); host.remove(); }
+  }, 1200);
+}
+function openDesign(d) {
+  S.design = { id: d.id, name: d.name, named: !!d.named };
+  S.overrides = { ...d.overrides }; S.motors = structuredClone(d.motors || {}); S.preset = d.preset || '';
+  S.pose = {}; S.sel = null; Object.assign(S.sim, { stiffUser: null, pinUser: null, gait: 'stand' });
+  store.set('bones.current', d.id);
+  return openRobot(d.base, { keep: true, look: true });
+}
+function removeDesign(d) {
+  const i = designs.findIndex((x) => x.id === d.id);
+  if (i < 0) return;
+  designs.splice(i, 1);
+  store.set('bones.designs', designs);
+  if (S.design?.id === d.id) openRobot(START); else renderShelf();
+}
+// The design a link carries. One that is already kept here opens as it is kept; one that differs from what is
+// kept under its id becomes a design of its own, so that a link never overwrites the visitor's work.
+function designFromLink(text) {
+  let p = null;
+  try { p = unpack(text); } catch { return null; }
+  if (!p || !S.robots.some((r) => r.name === p.b && !r.error)) return null;
+  const d = { id: String(p.i || newId()), name: String(p.n || freshName()).slice(0, 40), named: !!p.n, base: p.b, overrides: p.o || {}, motors: p.m || {}, preset: p.p || '' };
+  const kept = designs.find((x) => x.id === d.id);
+  if (kept && !(same(kept.overrides, d.overrides) && same(kept.motors, d.motors) && kept.base === d.base)) d.id = newId();
+  return kept && d.id === kept.id ? kept : d;
+}
+const START = 'asimpledog';   // the robot a new design starts from
 
 function applyVis() {
   if (!view) return;
@@ -246,9 +387,22 @@ function titleBlock(sc) {
   const i = sc.info;
   const cell = (k, v) => h('div', {}, h('small', {}, k), h('span', {}, v));
   $('#titleblock').replaceChildren(
-    h('div', { class: 't' }, h('b', {}, sc.label)),
+    h('div', { class: 't' }, designName(), h('small', {}, tr`基于 ${sc.label}`)),
     h('div', { class: 'cells' }, cell(tr('质量'), `${i.mass.toFixed(2)} kg`), cell(tr('自由度'), String(i.ndof)),
       cell(tr('机身离地'), `${Math.round(i.base_height * 1000)} mm`), cell(tr('电机'), tr`${i.n_motors} 台`)));
+}
+
+function designName() {
+  const d = S.design;
+  const el = h('input', { class: 'dname', type: 'text', value: d.name, maxLength: 40, spellcheck: false, 'aria-label': tr('这台机器人的名字'), title: tr('点一下改名') });
+  el.addEventListener('keydown', (e) => { if (e.key === 'Enter') el.blur(); if (e.key === 'Escape') { el.value = d.name; el.blur(); } });
+  el.addEventListener('change', () => {
+    const v = el.value.trim();
+    if (!v || d !== S.design) { el.value = d.name; return; }
+    d.name = v; d.named = true;
+    keepDesign(true);
+  });
+  return el;
 }
 
 function setupPip() {
@@ -274,6 +428,26 @@ new ResizeObserver(() => setupPip()).observe($('#view'));
 function renderShelf() {
   const el = $('#shelf-list');
   el.replaceChildren();
+  const editing = S.mode !== 'lineup', cur = S.design;
+  const mine = h('div', { class: 'cards' });
+  const list = !cur || designs.some((d) => d.id === cur.id) ? designs : [{ id: cur.id, name: cur.name, base: S.name, unkept: true }, ...designs];
+  for (const d of list) {
+    const card = h('button', { class: 'card', 'data-design': d.id, 'data-robot': d.pic ? null : d.base, title: d.name, 'aria-current': String(editing && d.id === cur?.id),
+      onclick: () => { if (S.mode !== 'edit') setMode('edit', false); if (d.id !== S.design?.id || !view) openDesign(d); } },
+      h('img', { class: 'pv', alt: '', src: d.pic || previews.get(d.base) || BLANK }), h('span', { class: 'nm' }, d.name));
+    if (d.unkept) { mine.append(card); continue; }
+    const del = h('button', { class: 'del', title: tr`删除 ${d.name}`, 'aria-label': tr`删除 ${d.name}` }, '×');
+    del.addEventListener('click', () => {                    // the second press deletes
+      if (del.classList.contains('sure')) { removeDesign(d); return; }
+      del.classList.add('sure'); del.textContent = tr('删除？');
+      setTimeout(() => { del.classList.remove('sure'); del.textContent = '×'; }, 3000);
+    });
+    mine.append(h('div', { class: 'mine' }, card, del));
+  }
+  const startLabel = S.robots.find((r) => r.name === START)?.label || START;
+  mine.append(h('button', { class: 'card new', title: tr`新建一台，从 ${startLabel} 改起`, onclick: () => { if (S.mode !== 'edit') setMode('edit', false); openRobot(START); } },
+    h('span', { class: 'plus', 'aria-hidden': 'true' }, '+'), h('span', { class: 'nm' }, tr('新建'))));
+  el.append(h('h2', { class: 'sec' }, tr('我搭的机器人')), mine, h('h2', { class: 'sec' }, tr('从已有的机器人开始')));
   const groups = [[tr('本项目'), (r) => !r.source && r.kind !== 'demo'], [tr('对标已有机器人'), (r) => !!r.source], [tr('零件演示'), (r) => r.kind === 'demo']];
   for (const [title, f] of groups) {
     const list = S.robots.filter(f);
@@ -282,7 +456,7 @@ function renderShelf() {
     for (const r of list) {
       const meta = r.error ? tr('规格有误') : `${r.ndof} DoF  ${r.mass} kg`;
       const pv = h('img', { class: 'pv', alt: '', src: previews.get(r.name) || BLANK });
-      cards.append(h('button', { class: 'card', 'data-robot': r.name, title: tr`${r.label}，${meta}`, 'aria-current': String(r.name === S.name && S.mode !== 'lineup'),
+      cards.append(h('button', { class: `card${r.name === S.name && editing ? ' base' : ''}`, 'data-robot': r.name, title: tr`${r.label}，${meta}`,
         onclick: () => { if (S.mode !== 'edit') setMode('edit', false); openRobot(r.name); } },
         pv, h('span', { class: 'nm' }, r.label), r.error ? h('span', { class: 'mt err' }, meta) : null));
     }
@@ -374,7 +548,7 @@ function syncPanel(sc) {
 }
 
 function readonlyNote() {
-  return ST ? h('div', { class: 'note', html: tr('这是只读快照：可以转动关节、切换预设和外观。改尺寸需要在本地运行 <code>bones serve</code>。') }) : null;
+  return RO ? h('div', { class: 'note', html: tr('这是只读快照：可以转动关节、切换预设和外观。改尺寸需要在本地运行 <code>bones serve</code>。') }) : null;
 }
 
 function tabParams(sc) {
@@ -386,7 +560,7 @@ function tabParams(sc) {
     names.addEventListener('change', () => { S.names = names.checked; $('#panel').classList.toggle('names', S.names); });
     const restore = h('button', { class: 'link', hidden: !Object.keys(S.overrides).length, onclick: () => { S.overrides = {}; restore.hidden = true; scheduleBuild(); } }, tr('恢复规格文件里的值'));
     refs.restore = restore;
-    out.push(h('div', { class: 'tools' }, h('label', {}, names, tr('变量名和公式')), ST ? null : restore));
+    out.push(h('div', { class: 'tools' }, h('label', {}, names, tr('变量名和公式')), RO ? null : restore));
   }
   const groups = new Map();
   for (const p of sc.params) { const g = p.group || tr('尺寸'); if (!groups.has(g)) groups.set(g, []); groups.get(g).push(p); }
@@ -396,7 +570,7 @@ function tabParams(sc) {
     for (const p of ps) {
       const lo = p.min ?? (p.value > 0 ? p.value * 0.4 : p.value * 1.8 - 50), hi = p.max ?? (p.value > 0 ? p.value * 1.8 : p.value * 0.4 + 50);
       const r = row({ label: p.desc || p.name, code: p.name, value: p.value, unit: p.unit || '', min: lo, max: hi, step: p.step || (p.unit === 'kg' ? 0.05 : 0.5),
-        expr: p.independent ? null : (p.expr || ''), disabled: !!ST, onInput: (v) => { S.overrides[p.name] = v; r.el.classList.add('changed'); refs.restore.hidden = false; scheduleBuild(); } });
+        expr: p.independent ? null : (p.expr || ''), disabled: RO, onInput: (v) => { S.overrides[p.name] = v; r.el.classList.add('changed'); refs.restore.hidden = false; scheduleBuild(); } });
       if (p.name in S.overrides) r.el.classList.add('changed');
       refs.params[p.name] = r;
       rows.push(r.el);
@@ -461,7 +635,7 @@ function motorLibrary(alias, m) {
     h('input', { type: 'number', min: 0, step: 'any', value: f[key], 'aria-label': `${label} ${unit}`,
       onchange: (e) => { f[key] = e.target.value; renderPanel(); } }), unit);
   const use = (x) => {
-    if (ST || x.file === m.file) return;
+    if (RO || x.file === m.file) return;
     const kept = Object.fromEntries(Object.entries(S.motors[alias] || {}).filter(([k]) => k.endsWith('_adapter')));
     S.motors[alias] = { ...kept, file: x.file };
     S.rerender = true;
@@ -473,8 +647,8 @@ function motorLibrary(alias, m) {
     h('div', { class: 'libfilter' }, field('tau', tr('峰值扭矩 ≥'), 'N·m'), field('mass', tr('质量 ≤'), 'kg')),
     h('table', { class: 'kv lib' },
       h('tr', {}, h('th', {}, tr('型号')), h('th', {}, 'N·m'), h('th', {}, 'kg'), h('th', {}, 'mm')),
-      ...list.map((x) => h('tr', { class: `${ST ? '' : 'pickable'}${x.file === m.file ? ' cur' : ''}`, tabindex: ST ? null : 0,
-        title: ST ? null : tr`把 ${alias} 换成 ${x.label}`,
+      ...list.map((x) => h('tr', { class: `${RO ? '' : 'pickable'}${x.file === m.file ? ' cur' : ''}`, tabindex: RO ? null : 0,
+        title: RO ? null : tr`把 ${alias} 换成 ${x.label}`,
         onclick: () => use(x), onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); use(x); } } },
         h('td', {}, x.label), h('td', {}, fmt(x.properties.tau_peak)), h('td', {}, fmt(x.properties.mass, 3)), h('td', {}, size(x))))),
   ];
@@ -489,7 +663,7 @@ function tabMotors(sc) {
     refs.motors[`${alias}.svg`] = svg;
     out.push(svg);
     for (const [k, v] of Object.entries(m.geometry)) {
-      const r = row({ label: GEOM_LABEL[k] || k, code: k, value: v, unit: 'mm', min: 0, max: k[0] === 'd' ? Math.max(200, v * 1.5) : Math.max(80, v * 1.5), step: 0.5, disabled: !!ST,
+      const r = row({ label: GEOM_LABEL[k] || k, code: k, value: v, unit: 'mm', min: 0, max: k[0] === 'd' ? Math.max(200, v * 1.5) : Math.max(80, v * 1.5), step: 0.5, disabled: RO,
         onInput: (val) => { (S.motors[alias] ||= {})[k] = val; scheduleBuild(); } });
       refs.motors[`${alias}.${k}`] = r;
       out.push(r.el);
@@ -499,7 +673,7 @@ function tabMotors(sc) {
       // a disc this robot bolts on the output flange: a part of the robot, listed apart from the motor's own sizes
       out.push(h('h3', {}, h('span', {}, tr('转接盘（这台机器人装在输出法兰上的零件）'))));
       for (const [k, v] of Object.entries(m.adapter)) {
-        const r = row({ label: ADAPTER_LABEL[k], code: `${k}_adapter`, value: v, unit: 'mm', min: 0, max: k === 'd' ? Math.max(200, v * 1.5) : Math.max(80, v * 1.5), step: 0.5, disabled: !!ST,
+        const r = row({ label: ADAPTER_LABEL[k], code: `${k}_adapter`, value: v, unit: 'mm', min: 0, max: k === 'd' ? Math.max(200, v * 1.5) : Math.max(80, v * 1.5), step: 0.5, disabled: RO,
           onInput: (val) => { (S.motors[alias] ||= {})[`${k}_adapter`] = val; scheduleBuild(); } });
         refs.motors[`${alias}.${k}_adapter`] = r;
         out.push(r.el);
@@ -581,8 +755,8 @@ function tabDisplay(sc) {
       hint(tr('外观网格固定在各连杆坐标系上，所以只有参数等于原机器人的尺寸时才对得上。')));
   }
   const tsel = h('select', { 'aria-label': tr('地形'), onchange: () => { S.terrain.type = tsel.value; loadTerrain(); } }, ...TERRAINS.map(([v, t]) => h('option', { value: v, selected: v === S.terrain.type }, t)));
-  const diff = row({ label: tr('难度'), value: S.terrain.difficulty, min: 0, max: 1, step: 0.05, onInput: (v) => { S.terrain.difficulty = v; loadTerrain(); }, disabled: !!ST });
-  const seed = h('input', { type: 'number', value: S.terrain.seed, min: 0, style: 'width:70px', disabled: !!ST, onchange: () => { S.terrain.seed = +seed.value || 0; loadTerrain(); } });
+  const diff = row({ label: tr('难度'), value: S.terrain.difficulty, min: 0, max: 1, step: 0.05, onInput: (v) => { S.terrain.difficulty = v; loadTerrain(); }, disabled: RO });
+  const seed = h('input', { type: 'number', value: S.terrain.seed, min: 0, style: 'width:70px', disabled: RO, onchange: () => { S.terrain.seed = +seed.value || 0; loadTerrain(); } });
   out.push(h('h3', {}, tr('地形生成器')), h('div', { class: 'inline' }, h('label', {}, tr('类型')), tsel), diff.el, h('div', { class: 'inline' }, h('label', {}, tr('随机种子')), seed));
   if (sc.cameras?.length) {
     const csel = h('select', { 'aria-label': tr('镜头'), onchange: () => { S.cam = csel.value; setupPip(); } }, ...sc.cameras.map((c) => { const k = c.name.split('_').pop(); return h('option', { value: k, selected: k === S.cam }, CAM_LABEL[k] || k); }));
@@ -936,13 +1110,14 @@ async function showVariations() {
   if (S.varKind === 'map' && hasMap()) return showDesignMap();
   status(tr('生成中'));
   const t0 = performance.now();
-  const { variants } = await api('/api/variations', { ...req(), ...S.variation });
+  const { variants, baked } = await api('/api/variations', { ...req(), ...S.variation });
   S.variants = variants.filter((v) => v.scene);
+  S.varBaked = !!baked;
   disposeRace();
   S.raceResults = null;
   viewer.clear();
   viewer.setTerrain(null);
-  if (!S.variants.length) { status(ST ? tr('快照里没有这台机器人的变体') : tr('没有变体')); renderPanel(); return; }
+  if (!S.variants.length) { status(RO ? tr('快照里没有这台机器人的变体') : tr('没有变体')); renderPanel(); return; }
   const cols = Math.ceil(Math.sqrt(S.variants.length * 1.5));
   let dx = 0, dy = 0;
   const vs = S.variants.map((v, i) => {
@@ -962,7 +1137,7 @@ async function showVariations() {
   });
   S.varViews = vs; S.varLane = dy + 0.3; S.varRow = dx + 0.9;
   viewer.fit({ dir: [1, -0.45, 0.8], pad: 1.04, lift: 0.04 });
-  status(ST ? tr('只读快照') : tr`${S.variants.length} 个变体，${Math.round(performance.now() - t0)} ms`);
+  status(RO ? tr('只读快照') : tr`${S.variants.length} 个变体，${Math.round(performance.now() - t0)} ms`);
   renderPanel();
 }
 // the presets written in the spec (for asimpledog: eight hip layouts with HR locked at different angles), side by side
@@ -1002,7 +1177,7 @@ function pickPreset(name) {
   openRobot(S.name, { keep: true });
 }
 function adopt(v) {
-  if (ST) { toast(tr('只读快照不能改尺寸。本地运行编辑器后，点一下就把这组参数带回去')); return; }
+  if (RO) { toast(tr('只读快照不能改尺寸。本地运行编辑器后，点一下就把这组参数带回去')); return; }
   S.overrides = { ...v.overrides };
   setMode('edit', false);
   openRobot(S.name, { keep: true });
@@ -1015,7 +1190,7 @@ function adopt(v) {
 let race = null, raceHudT = 0;
 function disposeRace() { if (race) { for (const it of race.items) it.sim?.dispose(); race = null; } }
 async function variantXml(i) {
-  if (ST) { S.varXml = S.varXml?.name === S.name ? S.varXml : { name: S.name, list: await sget(`varsim_${S.name}.json`) }; return S.varXml.list[i]; }
+  if (S.varBaked) { S.varXml = S.varXml?.name === S.name ? S.varXml : { name: S.name, list: await sget(`varsim_${S.name}.json`) }; return S.varXml.list[i]; }
   return (await api('/api/export', { ...req(), overrides: S.variants[i].overrides, format: 'mjcf' })).text;
 }
 const fourFooted = (sc) => sc.sites.filter((x) => x.kind === 'foot').length === 4;
@@ -1173,13 +1348,13 @@ function tabVariations(sc) {
     return out;
   }
   if (kind === 'map') return out.concat(tabDesignMap(sc));
-  const n = row({ label: tr('数量'), value: V.n, min: 4, max: 40, step: 1, disabled: !!ST, onInput: (v) => { V.n = v; } });
-  const sp = row({ label: tr('变化幅度'), value: V.spread * 100, unit: '%', min: 5, max: 60, step: 1, disabled: !!ST, onInput: (v) => { V.spread = v / 100; } });
-  const sd = row({ label: tr('随机种子'), value: V.seed, min: 0, max: 99, step: 1, disabled: !!ST, onInput: (v) => { V.seed = v; } });
+  const n = row({ label: tr('数量'), value: V.n, min: 4, max: 40, step: 1, disabled: RO, onInput: (v) => { V.n = v; } });
+  const sp = row({ label: tr('变化幅度'), value: V.spread * 100, unit: '%', min: 5, max: 60, step: 1, disabled: RO, onInput: (v) => { V.spread = v / 100; } });
+  const sd = row({ label: tr('随机种子'), value: V.seed, min: 0, max: 99, step: 1, disabled: RO, onInput: (v) => { V.seed = v; } });
   out.push(hint(tr`在当前参数附近对每个独立尺寸均匀采样，生成 ${sc?.label || ''} 的一批变体。点某个变体下面的编号，把它的参数带回编辑器。`), n.el, sp.el, sd.el,
-    h('div', { class: 'inline' }, h('button', { class: 'btn primary', disabled: !!ST, onclick: () => showVariations().catch((e) => toast(e.message, true)) }, tr('重新生成'))));
+    h('div', { class: 'inline' }, h('button', { class: 'btn primary', disabled: RO, onclick: () => showVariations().catch((e) => toast(e.message, true)) }, tr('重新生成'))));
   const vs = S.variants || [];
-  if (ST && !vs.length) out.push(h('div', { class: 'note' }, tr`只读快照里预先生成了 ${S.robots.filter((r) => r.variants).map((r) => r.label).join(tr('、'))} 的变体。${sc?.label || tr('这台机器人')} 的变体在本地运行编辑器后生成。`));
+  if (RO && !vs.length) out.push(h('div', { class: 'note' }, tr`只读快照里预先生成了 ${S.robots.filter((r) => r.variants).map((r) => r.label).join(tr('、'))} 的变体。${sc?.label || tr('这台机器人')} 的变体在本地运行编辑器后生成。`));
   if (vs.length && sc) {
     out.push(h('h3', {}, tr('同场小跑')));
     if (!fourFooted(sc)) out.push(h('div', { class: 'note' }, tr('这一项只对四足机器人开放：步态生成器按四条腿的对角小跑写的。')));
@@ -1202,7 +1377,7 @@ const DM_RAMP = ['#e6eee7', '#c8d0ca', '#acb3ad', '#909792', '#757c77', '#5c625d
 const DM_EMPTY = '#f9fbf9', DM_FELL = '#b6bcb7';
 const DM_MEASURES = [['cot', tr('运输成本'), (r) => r.cot, 2, ''], ['use', tr('力矩占用'), (r) => 100 * r.use, 0, '%'], ['sway', tr('机身晃动'), (r) => r.sway, 2, '°'], ['dist', tr('前进距离'), (r) => r.dist, 2, ' m']];
 const DM_TERRAINS = TERRAINS.filter(([v]) => ['', 'rough', 'wave', 'slope_up', 'slope_down', 'stairs_up', 'stairs_down', 'boxes'].includes(v));
-const hasMap = () => !!S.scene && fourFooted(S.scene) && (!ST || !!S.robots.find((r) => r.name === S.name)?.designmap);
+const hasMap = () => !!S.scene && fourFooted(S.scene) && (!RO || !!S.robots.find((r) => r.name === S.name)?.designmap);
 let dmRun = 0, dmRefs = null, dm3d = null;
 function dmStop() { dmRun++; S.dmap.busy = false; }
 function dmLeave() { dmStop(); dm3d = null; dmRefs = null; }        // the field is about to be cleared
@@ -1286,11 +1461,11 @@ async function showDesignMap() {
   viewer.textLabel(tr`${dmShort(data.x)} <code>${data.x.name}</code>，${data.x.unit}`, new T.Vector3(x0 + 0.28, 0, 0), 'axt').center.set(0.5, 0);
   viewer.textLabel(tr`${dmShort(data.y)} <code>${data.y.name}</code>，${data.y.unit}`, new T.Vector3(-x0 - 0.12, y0 + 0.1, 0), 'axt y').center.set(1, 1);   // above the top of the y axis
   viewer.fit({ dir: [1, 0, 1.0], pad: 1.04, lift: 0.02, include: [new T.Vector3(x0 + 0.5, y0 - 0.45, 0), new T.Vector3(-x0 - 0.3, -y0 + 0.45, 0)] });
-  status(ST ? tr('只读快照') : tr`${data.cells.length} 个设计，${Math.round(performance.now() - t0)} ms`);
+  status(RO ? tr('只读快照') : tr`${data.cells.length} 个设计，${Math.round(performance.now() - t0)} ms`);
   renderPanel();
 }
 async function dmXml(i) {
-  if (ST) {                                                    // MJCF lines, each cell stored as its difference from the first
+  if (S.dmap.data.baked) {                                     // MJCF lines, each cell stored as its difference from the first
     if (S.dmXml?.name !== S.name) { const m = await sget(`dmsim_${S.name}.json`); S.dmXml = { name: S.name, list: m.cells.map((c) => (c.all || m.base.map((l, k) => (k in c.at ? c.at[k] : l))).join('\n')) }; }
     return S.dmXml.list[i];
   }
@@ -1388,7 +1563,7 @@ function dmHover(i) {
 function tabDesignMap(sc) {
   const D = S.dmap, d = D.data, out = [], again = () => showDesignMap().catch((e) => toast(e.message, true));
   dmRefs = null;
-  if (!d?.cells.length) return [h('div', { class: 'note' }, ST ? tr('只读快照里没有这台机器人的设计空间图。') : tr('还没有生成。'))];
+  if (!d?.cells.length) return [h('div', { class: 'note' }, RO ? tr('只读快照里没有这台机器人的设计空间图。') : tr('还没有生成。'))];
   const nx = d.x.values.length, ny = d.y.values.length;
   out.push(hint(tr`把两个尺寸各分成 ${nx} 档，其余参数不变，排出 ${nx * ny} 台 ${sc.label}。每台各建一个 MuJoCo 模型，用同一套对角小跑步态、同一个速度指令和同一组伺服增益跑一段，再按结果给格子上色。`));
   const tsel = h('select', { 'aria-label': tr('地形'), disabled: D.busy, onchange: () => { D.terrain = tsel.value; } }, ...DM_TERRAINS.map(([v, t]) => h('option', { value: v, selected: v === D.terrain }, v ? t : tr('平地'))));
@@ -1420,11 +1595,11 @@ function tabDesignMap(sc) {
       legend, read, sum,
       hint(tr('格子从浅灰到深灰，越深数值越大；摔倒的格子是灰色斜纹。黑框是当前设计，绿框是这一项最好的一格。这张图回答的是：尺寸变了以后，同一个控制器还能不能用、要花多少力气。')));
   }
-  const pick = (label, cur, other, set) => { const el = h('select', { 'aria-label': label, disabled: !!ST || D.busy, onchange: () => { set(el.value); again(); } }, ...d.choices.filter((c) => c.name !== other).map((c) => h('option', { value: c.name, selected: c.name === cur }, tr`${dmShort(c)}（${c.name}）`))); return h('div', { class: 'inline' }, h('label', {}, label), el); };
+  const pick = (label, cur, other, set) => { const el = h('select', { 'aria-label': label, disabled: RO || D.busy, onchange: () => { set(el.value); again(); } }, ...d.choices.filter((c) => c.name !== other).map((c) => h('option', { value: c.name, selected: c.name === cur }, tr`${dmShort(c)}（${c.name}）`))); return h('div', { class: 'inline' }, h('label', {}, label), el); };
   out.push(h('h3', {}, tr('网格')), pick(tr('横轴'), d.x.name, d.y.name, (v) => { D.px = v; }), pick(tr('纵轴'), d.y.name, d.x.name, (v) => { D.py = v; }),
-    row({ label: tr('每边档数'), value: D.n, min: 3, max: 9, step: 2, disabled: !!ST || D.busy, onInput: (v) => { D.n = v; } }).el,
-    row({ label: tr('范围：当前值上下'), value: D.spread * 100, unit: '%', min: 10, max: 50, step: 5, disabled: !!ST || D.busy, onInput: (v) => { D.spread = v / 100; } }).el,
-    ST ? h('div', { class: 'note' }, tr('只读快照里带的是这一张图的 49 个模型。换轴、换档数要在本地运行编辑器。')) : h('div', { class: 'inline' }, h('button', { class: 'btn', disabled: D.busy, onclick: again }, tr('重新排'))));
+    row({ label: tr('每边档数'), value: D.n, min: 3, max: 9, step: 2, disabled: RO || D.busy, onInput: (v) => { D.n = v; } }).el,
+    row({ label: tr('范围：当前值上下'), value: D.spread * 100, unit: '%', min: 10, max: 50, step: 5, disabled: RO || D.busy, onInput: (v) => { D.spread = v / 100; } }).el,
+    RO ? h('div', { class: 'note' }, tr('只读快照里带的是这一张图的 49 个模型。换轴、换档数要在本地运行编辑器。')) : h('div', { class: 'inline' }, h('button', { class: 'btn', disabled: D.busy, onclick: again }, tr('重新排'))));
   dmHover(null);
   return out;
 }
@@ -1479,22 +1654,26 @@ viewer.onPick = (hit) => {
   document.addEventListener('pointerdown', (e) => { if (!list.hidden && !e.target.closest('#export-menu')) open(false); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !list.hidden) { open(false); btn.focus(); } });
 }
-$('#btn-shot').addEventListener('click', () => download(`${S.mode === 'edit' ? S.name : S.mode}.png`, viewer.snapshot()));
+$('#btn-shot').addEventListener('click', () => download(`${S.mode === 'edit' ? exportName() : S.mode}.png`, viewer.snapshot()));
+$('#btn-share').addEventListener('click', async () => {
+  keepDesign(true);
+  try { await navigator.clipboard.writeText(location.href); toast(tr('链接已复制，打开就是这台机器人')); } catch { toast(tr('地址栏里的地址就是这台机器人的链接')); }
+});
 $('#btn-mjcf').addEventListener('click', async () => {
-  try { const r = await api('/api/export', { ...req(), format: 'mjcf', terrain: S.terrain.type ? S.terrain : null }); download(`${S.name}.xml`, r.text, 'application/xml'); } catch (e) { toast(e.message, true); }
+  try { const r = await api('/api/export', { ...req(), format: 'mjcf', terrain: S.terrain.type ? S.terrain : null }); download(`${exportName()}.xml`, r.text, 'application/xml'); } catch (e) { toast(e.message, true); }
 });
 $('#btn-urdf').addEventListener('click', async () => {
-  try { const r = await api('/api/export', { ...req(), format: 'urdf' }); download(`${S.name}.urdf`, r.text, 'application/xml'); } catch (e) { toast(e.message, true); }
+  try { const r = await api('/api/export', { ...req(), format: 'urdf' }); download(`${exportName()}.urdf`, r.text, 'application/xml'); } catch (e) { toast(e.message, true); }
 });
 $('#btn-yaml').addEventListener('click', async () => {
   try {
-    const r = await api('/api/export', { ...req(), format: 'yaml' }); download(`${S.name}.yaml`, r.text);
+    const r = await api('/api/export', { ...req(), format: 'yaml', rename: renamed() }); download(`${exportName()}.yaml`, r.text);
   } catch (e) { toast(e.message, true); }
 });
 $('#btn-save').addEventListener('click', async () => {
   const n = Object.keys(S.overrides).length + Object.keys(S.motors).length;
   if (!n) { toast(tr('没有改动需要保存')); return; }
-  const as = prompt(tr('保存为哪个规格名？留原名会覆盖 robots/ 下的原文件。'), S.name);
+  const as = prompt(tr('保存为哪个规格名？留原名会覆盖 robots/ 下的原文件。'), exportName());
   if (!as) return;
   try {
     const r = await api('/api/save', { ...req(), save_as: as === S.name ? null : as });
@@ -1518,10 +1697,17 @@ $('#btn-studio').addEventListener('click', async () => {
   try {
     S.robots = (await api('/api/robots')).robots;
     api('/api/motors').then((r) => { S.library = r.motors; if (S.tab === 'motors') renderPanel(); }).catch(() => {});
+    // The address says what to open: a design (#my=...), a robot of the library to start from, or a view. Without
+    // one, the visitor's last design comes back, and a first visit starts a design on START.
     const want = decodeURIComponent(location.hash.slice(1));
-    const first = S.robots.find((r) => r.name === want) || S.robots.find((r) => r.name === 'asimpledog') || S.robots[0];
+    const asked = S.robots.find((r) => r.name === want);
+    const first = asked || S.robots.find((r) => r.name === START) || S.robots[0];
+    const last = designs.find((d) => d.id === store.get('bones.current', '') && S.robots.some((r) => r.name === d.base && !r.error));
+    const linked = want.startsWith('my=') ? designFromLink(want.slice(3)) : null;
     document.querySelectorAll('.modes button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.mode === 'edit')));
-    if (want === 'lineup' || want === 'variations') { S.name = first.name; S.scene = await api('/api/build', req()); setMode(want); } else await openRobot(first.name);
+    if (want === 'lineup' || want === 'variations') { S.name = first.name; S.design = { id: newId(), name: freshName(), named: false }; S.scene = await api('/api/build', req()); setMode(want); }
+    else if (linked || (!asked && last)) await openDesign(linked || last);
+    else await openRobot(first.name);
     makePreviews();
   } catch (e) { toast(tr`无法连接生成器：${e.message}`, true); }
 })();
@@ -1529,7 +1715,6 @@ $('#btn-studio').addEventListener('click', async () => {
 // The page walks through its own features. Every stop sets the state it needs with the functions the controls
 // call, so what is shown is the real thing and the visitor can stop the tour and carry on from any stop.
 const TOUR_OFF = Symbol('tour stopped');
-const tour = { on: false, i: 0, tok: 0, paused: false, touched: false, saved: null };
 const tourIdle = () => !building && !pending;
 function tourTools(tok) {
   const wait = (ms) => new Promise((res, rej) => {            // by the clock, not by ticks, so a slow frame does not stretch it
@@ -1550,7 +1735,7 @@ function tourTools(tok) {
   };
   // move a slider a step at a time, as a hand would, and let each rebuild land before the next step
   const slide = async (r, to, n = 18) => {
-    if (!r?.range || r.range.disabled) return;
+    if (!r?.range || r.range.disabled || ST) return;                // a static copy shows prebuilt variants in place of live edits
     const from = +r.range.value;
     const fold = r.el.closest('details');
     if (fold) fold.open = true;
@@ -1601,7 +1786,7 @@ const TOUR = [
       await t.wait(ST ? 3500 : 900);
     } },
   { title: tr('连杆和机身'), text: tr('大腿、小腿、机身的尺寸都是参数，改一个数，整机重新生成。'),
-    textStatic: tr('大腿、小腿、机身的尺寸都是参数。只读预览页不能改尺寸，这里换着看预先生成的几个变体。'),
+    textStatic: RO ? tr('大腿、小腿、机身的尺寸都是参数。只读预览页不能改尺寸，这里换着看预先生成的几个变体。') : tr('大腿、小腿、机身的尺寸都是参数，改一个数，整机重新生成。这里先看预先生成的几个变体。'),
     async run(t) {
       await t.edit('asimpledog', 'params');
       await t.wait(1300);
@@ -1720,7 +1905,7 @@ async function tourGo(i) {
 function tourStart() {
   if (tour.on) return;
   const dirty = Object.keys(S.overrides).length + Object.keys(S.motors).length > 0;
-  tour.saved = { dirty, vis: { ...S.vis }, name: S.name, mode: S.mode, overrides: S.overrides, motors: S.motors, preset: S.preset,
+  tour.saved = { dirty, vis: { ...S.vis }, name: S.name, mode: S.mode, overrides: S.overrides, motors: S.motors, preset: S.preset, design: S.design,
     pose: S.pose, terrain: { ...S.terrain }, varKind: S.varKind, panel: fold.panel };
   fold.panel = true; applyFold();
   tour.on = true;
@@ -1747,7 +1932,7 @@ async function tourEnd() {
   try {
     if (s.dirty) {
       if (S.sim.on) stopSim();
-      Object.assign(S, { name: s.name, overrides: s.overrides, motors: s.motors, preset: s.preset, pose: s.pose, terrain: s.terrain, varKind: s.varKind });
+      Object.assign(S, { name: s.name, overrides: s.overrides, motors: s.motors, preset: s.preset, pose: s.pose, terrain: s.terrain, varKind: s.varKind, design: s.design });
       if (s.mode !== 'edit') S.scene = await api('/api/build', req());
       setMode(s.mode);
       toast(tr('已回到导览前的视图，改过的尺寸都还在。'));
