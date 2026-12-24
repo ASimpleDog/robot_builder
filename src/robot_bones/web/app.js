@@ -49,7 +49,7 @@ const S = {
   library: [], libFilter: { tau: '', mass: '' }, rerender: false,
   design: null,
   mode: 'edit', tab: 'params', demo: false, skinMix: 0, skins: new Map(),
-  vis: { motors: true, links: true, edges: true, sites: false, frames: false, pip: false, frustum: false },
+  vis: { motors: true, links: true, edges: true, sites: false, frames: false, contact: false, pip: false, frustum: false },
   names: false,
   cam: 'main', terrain: { type: '', difficulty: 0.5, seed: 0 },
   variation: { n: 12, spread: 0.25, seed: 1 }, variants: null, lineup: null,
@@ -378,7 +378,7 @@ const START = 'asimpledog';   // the robot a new design starts from
 
 function applyVis() {
   if (!view) return;
-  for (const v of viewer.views) v.setVis({ motors: S.vis.motors, links: S.vis.links, edges: S.vis.edges, sites: S.vis.sites && S.mode === 'edit', axes: true, frames: S.vis.frames && S.mode === 'edit' });
+  for (const v of viewer.views) v.setVis({ motors: S.vis.motors, links: S.vis.links, edges: S.vis.edges, sites: S.vis.sites && S.mode === 'edit', axes: true, frames: S.vis.frames && S.mode === 'edit', contact: S.vis.contact && S.mode === 'edit' });
   $('#legend').style.display = S.vis.sites && S.mode === 'edit' ? '' : 'none';
   setupPip();
 }
@@ -744,7 +744,8 @@ async function presetBuild() {
 
 function tabDisplay(sc) {
   const out = [h('h3', {}, tr('显示内容')), check(tr('电机'), 'motors'), check(tr('连杆与外壳'), 'links'), check(tr('轮廓线'), 'edges'),
-    check(tr('关键点与电机中心线'), 'sites'), check(tr('电机坐标系'), 'frames', tr('x 红：出线口，z 蓝：输出方向'))];
+    check(tr('关键点与电机中心线'), 'sites'), check(tr('电机坐标系'), 'frames', tr('x 红：出线口，z 蓝：输出方向')),
+    check(tr('只看碰撞体'), 'contact', tr('玻璃球和电机上的标记只是画出来的'))];
   if (sc.has_skin) {
     const r = h('input', { type: 'range', min: 0, max: 1, step: 0.01, value: S.skinMix, 'aria-label': tr('外观混合') });
     setFill(r);

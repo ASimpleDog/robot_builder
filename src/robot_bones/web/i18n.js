@@ -168,6 +168,8 @@ export const EN = {
   "关键点与电机中心线": "Key points and motor axes",
   "电机坐标系": "Motor frames",
   "x 红：出线口，z 蓝：输出方向": "x red: cable outlet, z blue: output direction",
+  "只看碰撞体": "Contact shapes only",
+  "玻璃球和电机上的标记只是画出来的": "Glass balls and the marks on a motor are pictures only",
   "外观混合": "Skin mix",
   "厂商外观": "Vendor skin",
   "参数化基本体": "Parametric shapes",

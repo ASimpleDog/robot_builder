@@ -88,7 +88,7 @@ export class RobotView {
     this.edges = [];
     this.skinMeshes = [];
     this.skinMix = 0;
-    this.vis = { motors: true, links: true, feet: true, accessories: true, sites: true, frames: false, axes: true, edges: true };
+    this.vis = { motors: true, links: true, feet: true, accessories: true, sites: true, frames: false, axes: true, edges: true, contact: false };
     this.bodies = scene.bodies.map((b) => {
       const g = new T.Group();
       g.name = b.name;
@@ -242,7 +242,7 @@ export class RobotView {
   setVis(v) { Object.assign(this.vis, v); this.refresh(); }
 
   refresh() {
-    const mx = this.skinMix, prim = mx <= 0.5 ? 1 : 1 - (mx - 0.5) * 2, skin = mx <= 0.5 ? 0.9 * mx : 0.45 + (mx - 0.5) * 1.1;
+    const mx = this.vis.contact ? 0 : this.skinMix, prim = mx <= 0.5 ? 1 : 1 - (mx - 0.5) * 2, skin = mx <= 0.5 ? 0.9 * mx : 0.45 + (mx - 0.5) * 1.1;
     for (const m of this.mats.values()) {
       const a = m.userData.alpha * prim;
       m.opacity = a;
@@ -252,7 +252,8 @@ export class RobotView {
     }
     for (const m of this.hiMats.values()) { m.opacity = Math.max(0.35, m.userData.alpha * prim); }
     for (const mesh of this.meshes) {
-      mesh.visible = this.vis[mesh.userData.kind] !== false && prim > 0.02;
+      // vis.contact leaves only the shapes that collide: the glass balls and the marks on the motors are pictures
+      mesh.visible = this.vis[mesh.userData.kind] !== false && prim > 0.02 && !(this.vis.contact && !mesh.userData.geom.contact);
       mesh.castShadow = mesh.visible && prim > 0.5 && !(mesh.userData.geom.role === 'ball' || mesh.userData.geom.role === 'body');
     }
     for (const e of this.edges) e.visible = this.vis.edges && prim > 0.3;
