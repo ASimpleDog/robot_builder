@@ -541,6 +541,7 @@ def _arc(w: _Writer, p: dict, out: dict, warnings: list, what: str) -> dict:
         "d": w.scalar(p["r"] * 2.0),
         "length": round(float(length), 5),
         "centre": [round(float(v), 5) for v in centre],
+        "round": True,
     }
 
 

@@ -120,6 +120,20 @@ def test_a_curved_rod_goes_to_fusion_as_one_path():
     assert mids[0] == pytest.approx([mids[1][0], -mids[1][1], mids[1][2]], abs=1e-6)  # mirrored legs mirror
 
 
+def test_rods_have_round_ends_like_the_capsules_of_mujoco():
+    """A rod of the default style is a capsule in MuJoCo, so the part list asks for a ball about each of its ends:
+    for a straight piece, for both pieces of a rod with a corner and for a rod with a bulge."""
+    plan = fusion_plan(load_spec("asimpledog"), presets=False, overrides={"shank_bulge": 0.25})
+    rods = [s for link in plan["links"] for s in link["solids"] if s["kind"] in ("rod", "path")]
+    assert len(rods) == 28 and all(s["round"] for s in rods)
+    assert {s["kind"] for s in rods} == {"rod", "path"}
+    link = next(link for link in plan["links"] if link["name"] == "FL_pitch_link")
+    first, second = (next(s for s in link["solids"] if s["name"] == n) for n in ("limb_0_a", "limb_0"))
+    # the two pieces of a rod with a corner end in the same point, so their balls there are one ball
+    assert [c["value"] for c in first["p1"]] == pytest.approx([c["value"] for c in second["p0"]])
+    assert first["r"] == second["r"]
+
+
 def test_a_bent_rod_goes_to_fusion_as_one_path():
     """The ``bent`` style: each rod is one path of corners and corner radii, written as expressions."""
     plan = fusion_plan(load_spec("asimpledog"), presets=False, link_style="bent")

@@ -25,6 +25,7 @@ GROUP = "robot_bones"  # attribute group on everything this file creates
 VI = adsk.core.ValueInput
 P3 = adsk.core.Point3D
 NEW_BODY = adsk.fusion.FeatureOperations.NewBodyFeatureOperation
+JOIN = adsk.fusion.FeatureOperations.JoinFeatureOperation
 TOL_MM = 1e-3  # a new shape may miss the part list by this much before the build stops
 
 
@@ -230,9 +231,18 @@ class Builder:
             # a swept body: its volume is the section times the length of its centre line, and its centre of mass
             # lies in the middle of that line (a tight corner takes a little off both)
             props = body.physicalProperties
-            volume = math.pi * s["r"]["value"] ** 2 * s["length"]
+            volume, centre = math.pi * s["r"]["value"] ** 2 * s["length"], s["centre"]
+            if s.get("round"):  # the ball about each end adds half a ball beyond it
+                line = s["fit"] if s["shape"] == "arc" else s["points"]
+                ends = [[v["value"] for v in q] for q in (line[0], line[-1])]
+                balls = 4.0 / 3.0 * math.pi * s["r"]["value"] ** 3
+                centre = [
+                    (volume * c + balls * (a + b) / 2.0) / (volume + balls)
+                    for c, a, b in zip(centre, *ends, strict=False)
+                ]
+                volume += balls
             got = [c * 10.0 for c in props.centerOfMass.asArray()]
-            off = max(abs(g - w) for g, w in zip(got, s["centre"], strict=False))
+            off = max(abs(g - w) for g, w in zip(got, centre, strict=False))
             if abs(props.volume * 1000.0 - volume) > 0.02 * volume or off > max(0.5, 0.005 * s["length"]):
                 raise BuildError(
                     "{}/{}: the rod is {:.0f} mm3 around {}, expected {:.0f} mm3 around {}".format(
@@ -241,7 +251,7 @@ class Builder:
                         props.volume * 1000.0,
                         [round(v, 2) for v in got],
                         volume,
-                        [round(v, 2) for v in s["centre"]],
+                        [round(v, 2) for v in centre],
                     )
                 )
             return
@@ -264,6 +274,16 @@ class Builder:
                     [round(v, 3) for v in want[1]],
                 )
             )
+        if s["kind"] == "rod" and s.get("round"):
+            r = s["r"]["value"]
+            length = math.dist([v["value"] for v in s["p0"]], [v["value"] for v in s["p1"]])
+            volume = math.pi * r * r * length + 4.0 / 3.0 * math.pi * r**3
+            if abs(body.volume * 1000.0 - volume) > 1e-4 * volume:
+                raise BuildError(
+                    "{}/{}: the rod with round ends is {:.1f} mm3, expected {:.1f} mm3".format(
+                        comp.name, s["name"], body.volume * 1000.0, volume
+                    )
+                )
 
     def verify(self):
         """Every solid of every component against the part list, after the joints have moved the parts."""
@@ -434,7 +454,8 @@ class Builder:
         self._verify(comp, s)
 
     def rod(self, comp, s):
-        """A round rod between two points that each follow their own expressions.
+        """A round rod between two points that each follow their own expressions. With ``round`` in the part list
+        each end carries a ball of the rod's radius, like a MuJoCo capsule; without it the ends are flat.
 
         The centre line is drawn on a plane through both points and a third one beside the second, and tied to the
         projections of the two points with coincident constraints. A line drawn straight from one projected point to
@@ -472,8 +493,45 @@ class Builder:
         inp.sectionSize = _vi(s["d"])
         pipe = comp.features.pipeFeatures.add(inp)
         pipe.name = s["name"]
-        self._finish(pipe.bodies.item(0), s)
+        body = pipe.bodies.item(0)
+        if s.get("round"):
+            body = self._round_ends(comp, body, s, s["p0"], s["p1"])
+        self._finish(body, s)
         self._verify(comp, s)
+
+    def _round_ends(self, comp, body, s, *ends):
+        """A ball of the rod's radius about each end point, joined to the rod; returns the joined body.
+
+        Each ball has its own sketch on the plane ``z = `` its point: half a circle about the point, turned once
+        about its straight side. The sketch has no other shape in it and does not depend on where the rod points,
+        so the ball stays a ball for every value of the parameters."""
+        r = s["r"]["value"] / 10.0
+        for tag, q in zip("ab", ends, strict=False):
+            cp = self._point(comp, q)
+            sk = comp.sketches.add(self._plane(comp, 2, q[2]))
+            sk.name = "{} end {}".format(s["name"], tag)
+            if cp == comp.originConstructionPoint:
+                c = sk.originPoint
+            else:
+                c = adsk.fusion.SketchPoint.cast(sk.project(cp).item(0))
+            g = c.geometry
+            arc = sk.sketchCurves.sketchArcs.addByCenterStartSweep(c, P3.create(g.x + r, g.y, 0), math.pi)
+            side = sk.sketchCurves.sketchLines.addByTwoPoints(arc.startSketchPoint, arc.endSketchPoint)
+            gc = sk.geometricConstraints
+            if arc.centerSketchPoint != c:  # an arc drawn about a sketch point does not keep to that point
+                gc.addCoincident(arc.centerSketchPoint, c)
+            gc.addHorizontal(side)
+            gc.addCoincident(c, side)
+            dim = sk.sketchDimensions.addRadialDimension(arc, P3.create(g.x + r / 1.4, g.y + r / 1.4, 0))
+            dim.parameter.expression = s["r"]["expr"]
+            sk.isLightBulbOn = False
+            inp = comp.features.revolveFeatures.createInput(sk.profiles.item(0), side, JOIN)
+            inp.setAngleExtent(False, VI.createByString("360 deg"))
+            inp.participantBodies = [body]
+            rev = comp.features.revolveFeatures.add(inp)
+            rev.name = sk.name
+            body = rev.bodies.item(0)
+        return body
 
     def path(self, comp, s):
         """A round rod along a line that bends: an arc (a link with a bulge) or straight legs with rounded corners
@@ -542,7 +600,11 @@ class Builder:
         inp.sectionSize = _vi(s["d"])
         pipe = comp.features.pipeFeatures.add(inp)
         pipe.name = s["name"]
-        self._finish(pipe.bodies.item(0), s)
+        body = pipe.bodies.item(0)
+        if s.get("round"):
+            line = s["fit"] if s["shape"] == "arc" else s["points"]
+            body = self._round_ends(comp, body, s, line[0], line[-1])
+        self._finish(body, s)
         self._verify(comp, s)
 
     def solids(self, comp, items):

@@ -96,7 +96,9 @@ dog.to_fusion("fusion", variants=dog.sample(3, spread=0.25, seed=0))
 
 设计里每个长度都是用户参数的表达式。在 Fusion 里改 `thigh_len`，整个设计跟着变。
 
-连杆上的实体和 MuJoCo 一侧相同：球、长方体、圆柱和圆杆。会弯的杆是一个扫掠出来的实体：
+连杆上的实体和 MuJoCo 一侧相同：球、长方体、圆柱和圆杆。
+杆的两端各有一个和杆同半径的球，和 MuJoCo 里的胶囊一样，所以直角弯杆的两段在拐点处是圆的。
+会弯的杆是一个扫掠出来的实体：
 
 - 带 [bulge](links.md) 的杆沿一段圆弧走；
 - `bent` 样式的杆是几段直杆加圆角，两个面成角度时是 L 形，两个面平行时是 Z 形。
@@ -145,7 +147,7 @@ print(design.overrides, design.motor_overrides, design.joint_overrides)
 | 机器人 | 在 macOS 的 Fusion 2707 上的结果 |
 | --- | --- |
 | `motor_demo`（一台 RS06） | 关键点偏差 0 mm。 |
-| `asimpledog` | 用时 35 秒。13 个配置行，每行 52 个关键点，最大距离 0.00000 mm。在 Fusion 里改电机直径、法兰高度、一个膝关节角和小腿长度，读回来都正确。 |
+| `asimpledog` | 用时 83 秒。10 个配置行，每行 52 个关键点，最大距离 0.00000 mm，28 根杆在每一行都是圆头。在 Fusion 里改电机直径、法兰高度、一个膝关节角和小腿长度，读回来都正确。 |
 | 大腿和小腿带 bulge 的 `asimpledog` | 2 个配置行用时 28 秒，44 个实体和零件清单一致。在 Fusion 里改 `shank_bulge`、`shank_bulge_angle`、`shank_len`，杆都跟着变。 |
 | `bent` 样式的 `asimpledog` | 56 个实体和零件清单一致，关键点最大距离 0.00000 mm。改 `thigh_len`、`knee_y`、`hip_offset`、`haa_back`，L 形杆都跟着变。 |
 | 一份继承 `asimpledog` 的机器人文件，由插件建出 | 用时 30 秒，其中零件清单 0.8 秒。在 Fusion 里改的 `thigh_len` 和 `shank_bulge_angle`，经 **Export parameter table** 和 `from-fusion` 读回来正确。 |

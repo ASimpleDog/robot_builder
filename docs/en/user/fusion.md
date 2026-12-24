@@ -98,7 +98,9 @@ The add-in and the build script open a new design and make:
 
 Each length in the design is an expression of the user parameters. When you change `thigh_len` in Fusion, the design follows.
 
-A link has the same solids as in MuJoCo: balls, boxes, cylinders and rods. A rod that bends is one swept body:
+A link has the same solids as in MuJoCo: balls, boxes, cylinders and rods.
+A rod has a ball of its radius about each end, like the capsule in MuJoCo, so the two pieces of a right-angle rod meet in a round corner.
+A rod that bends is one swept body:
 
 - a rod with a [bulge](links.md) follows a circular arc;
 - a rod of the style `bent` has straight legs and rounded corners. It is L-shaped, or Z-shaped between two parallel faces.
@@ -149,7 +151,7 @@ A parameter in which you typed a number over a formula comes back as a fixed val
 | Robot | Result in Fusion 2707 on macOS |
 | --- | --- |
 | `motor_demo` (one RS06) | Key points agree to 0 mm. |
-| `asimpledog` | 35 s. 13 rows, 52 key points in each row, largest distance 0.00000 mm. Changes to a motor diameter, a flange height, a knee angle and the shank length came back correctly. |
+| `asimpledog` | 83 s. 10 rows, 52 key points in each row, largest distance 0.00000 mm. The 28 rods have round ends in every row. Changes to a motor diameter, a flange height, a knee angle and the shank length came back correctly. |
 | `asimpledog` with curved thighs and shanks | 28 s for 2 rows. 44 solids agree with the part list. The rods followed changes to `shank_bulge`, `shank_bulge_angle` and `shank_len` in Fusion. |
 | `asimpledog` in the style `bent` | 56 solids agree with the part list, largest distance of the key points 0.00000 mm. The L-shaped rods followed changes to `thigh_len`, `knee_y`, `hip_offset` and `haa_back`. |
 | A robot file that extends `asimpledog`, built by the add-in | 30 s. The part list took 0.8 s. Changes to `thigh_len` and `shank_bulge_angle` came back through **Export parameter table** and `from-fusion`. |
