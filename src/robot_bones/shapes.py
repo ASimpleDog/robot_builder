@@ -412,6 +412,35 @@ def _bent_path(p0, nA, p1, nB, clear):
     return [p0, c1, c1 + nA * along, p1]
 
 
+def _elbow(p0, nA, p1, nB, r):
+    """Where the rod of a link turns between the face it is driven by (through ``p0``, normal ``nA``) and the
+    mounting face of a motor it carries (through ``p1``, normal ``nB``). The rod leaves inside the first face and
+    arrives inside the second, so the corner is on the line the two planes share: at the foot of ``p0`` or of ``p1``
+    on that line, whichever makes the rod shorter. Between two axes at a right angle the corner is then a right
+    angle too, wherever the two points are.
+
+    None where the rod stays straight: a foot, two faces within 30 degrees of parallel (``_square_end`` has put the
+    rod square to the axes there), a rod longer than 1.5 times the straight one, or a corner closer to an end than
+    the rod radius ``r``, which the round end of the rod would hide."""
+    if nB is None:
+        return None
+    w = np.cross(nA, nB)
+    s = float(np.linalg.norm(w))
+    if s < 0.5:
+        return None
+    w = w / s
+    p0, p1 = np.asarray(p0, float), np.asarray(p1, float)
+    c0 = np.linalg.solve(np.vstack([nA, nB, w]), [np.dot(nA, p0), np.dot(nB, p1), np.dot(w, p0)])
+    best = None
+    for c in (c0, c0 + w * float(np.dot(p1 - c0, w))):
+        a, b = float(np.linalg.norm(c - p0)), float(np.linalg.norm(p1 - c))
+        if min(a, b) >= r and (best is None or a + b < best[0]):
+            best = (a + b, c)
+    if best is None or best[0] > 1.5 * float(np.linalg.norm(p1 - p0)):
+        return None
+    return best[1]
+
+
 def _trim_end(pts, origin, axis, radius, half):
     """Cut the polyline where it first enters the disc around ``origin``: closer than ``radius`` to the line along
     ``axis`` and less than ``half`` away from the disc's mid-plane."""
@@ -453,7 +482,9 @@ def _styled(link, drive, style, opts, sd) -> list:
     None of these try to look like real parts and all of them may overlap the motors:
       bone       glass ball around the driving motor, and a round rod from the centre of the face the link is driven
                  by (the output flange) to the centre of the mounting face of every motor it carries, or to the foot.
-                 With a ``bulge`` in the shape the rod is an arc (see ``_rod``); the same holds for ``line``.
+                 Between two faces that are not parallel the rod turns once at a right angle: it leaves inside the
+                 flange face and arrives inside the mounting face (see ``_elbow``). With a ``bulge`` in the shape
+                 the rod is an arc (see ``_rod``), after the turn if it has one; ``line`` has the arc and no turn.
       bent       thin pad on the driving flange face and on the mounting face of every child motor, and between them
                  a round rod that runs in the flange plane, turns, and arrives in the mounting plane (an L-shaped
                  plate reduced to its centre line; a Z where the two faces are parallel). The rod to a foot is
@@ -500,7 +531,10 @@ def _styled(link, drive, style, opts, sd) -> list:
         r = float(opts["bone_ratio"]) * ra
         out.append(sphere(centre, ra, "ball", "joint"))
         for p, tag, zb in joins:
-            out += _rod(start, p, r, "limb", f"limb_{tag}", sd, [z, zb])
+            c = _elbow(start, z, p, zb, r)
+            if c is not None:  # two pieces; their round ends make the corner
+                out.append(capsule(start, c, r, "limb", f"limb_{tag}_a"))
+            out += _rod(start if c is None else c, p, r, "limb", f"limb_{tag}", sd, [z, zb])
         out += [capsule(p, q, r, "limb", f"limb_stub_{tag}") for p, q, tag in stubs]
         return out
     if style == "bent":

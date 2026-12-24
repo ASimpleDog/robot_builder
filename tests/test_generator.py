@@ -325,8 +325,11 @@ def test_bulge_bends_the_rods_of_asimpledog():
     apex = {}
     for leg in ("FL", "FR", "RL", "RR"):
         for part, b in (("thigh", 0.3), ("shank", -0.2)):
-            rod0 = [p for p in s0[f"{leg}_{part}"].prims if p["tag"].startswith("limb_")]
-            rod = [p for p in s1[f"{leg}_{part}"].prims if p["tag"].startswith("limb_")]
+            # the thigh rod turns once near the hip; the piece after the turn is the one that bows
+            rod0 = [p for p in s0[f"{leg}_{part}"].prims if p["tag"].startswith("limb_") and p["tag"][-2:] != "_a"]
+            rod = [p for p in s1[f"{leg}_{part}"].prims if p["tag"].startswith("limb_") and p["tag"][-2:] != "_a"]
+            for prims in (s0[f"{leg}_{part}"].prims, s1[f"{leg}_{part}"].prims):
+                assert sum(p["tag"] == "limb_0_a" for p in prims) == (part == "thigh")
             assert len(rod0) == 1 and len(rod) == ARC_SEGMENTS
             assert np.allclose(rod[0]["p0"], rod0[0]["p0"]) and np.allclose(rod[-1]["p1"], rod0[0]["p1"])
             for a, c in zip(rod, rod[1:], strict=False):

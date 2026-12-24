@@ -52,17 +52,31 @@ def test_the_trunk_follows_the_hips():
 
 @pytest.mark.parametrize("style", ["bone", "line"])
 def test_rods_run_from_the_output_flange_to_the_mounting_face(style):
+    """A rod starts at the centre of the face that drives the link and ends at the centre of the mounting face of
+    the motor it carries, or at the foot. In the style ``bone`` it turns once on the way where the two faces are not
+    parallel: the first piece lies in the driving face, the second in the mounting face, at a right angle."""
     robot = resolve(load_spec("asimpledog"), options={"link_style": style})
     resolve_shapes(robot)
-    rods = 0
+    rods = turns = 0
     for link in robot.links():
         if link.driven_by is None:
             continue
-        start = link.driven_by.face_in_child
-        ends = [j.p_mount for j in link.joints] + ([np.asarray(link.foot["pos"], float)] if link.foot else [])
+        start, z = link.driven_by.face_in_child, link.driven_by.z
+        ends = [(j.p_mount, j.z) for j in link.joints] + (
+            [(np.asarray(link.foot["pos"], float), None)] if link.foot else []
+        )
         drawn = [p for p in link.prims if p["kind"] == "capsule"]
-        assert len(drawn) == len(ends), link.name
-        for prim, end in zip(drawn, ends, strict=True):
-            assert np.allclose(prim["p0"], start) and np.allclose(prim["p1"], end), link.name
+        for end, axis in ends:
+            first = drawn.pop(0)
+            assert np.allclose(first["p0"], start), link.name
+            if first["tag"].endswith("_a"):
+                second = drawn.pop(0)
+                u, v = first["p1"] - first["p0"], second["p1"] - second["p0"]
+                assert style == "bone" and np.allclose(first["p1"], second["p0"]) and np.allclose(second["p1"], end)
+                assert abs(np.dot(u, z)) < 1e-9 and abs(np.dot(v, axis)) < 1e-9 and abs(np.dot(u, v)) < 1e-9, link.name
+                turns += 1
+            else:
+                assert np.allclose(first["p1"], end), link.name
             rods += 1
-    assert rods == 16
+        assert not drawn, link.name
+    assert rods == 16 and turns == (12 if style == "bone" else 0)
