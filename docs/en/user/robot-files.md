@@ -129,14 +129,14 @@ A link has these keys:
 
 Every motor sits on the joint that it drives. `out`, `pos` or `center` name the joint point, and the child link frame sits there: on the output face (`out`, `pos`) or on the motor centre (`center`).
 
-`motor_shift` slides the motor along the joint axis and leaves the joint point where it is. The rods of the two links stay where they are, and stubs of rod along the axis reach the motor. This is the hip pitch joint of `go2`. The two rods of the leg lie in one plane, 142 mm from the middle of the trunk, and the motor sits 79.1 mm further in:
+`motor_shift` slides the motor along the joint axis and leaves the joint point where it is. The rods of the two links stay where they are, and stubs of rod along the axis reach the motor. This is the hip pitch joint of `go2`. The two rods of the leg lie in one plane, 142 mm from the middle of the trunk, and the motor sits 79.2 mm further in:
 
 ```yaml
 - name: thigh_joint
   motor: m24
   out: [0, thigh_y, 0]           # the joint point, in the hip frame: in the plane of the leg
   z: [0, 1, 0]
-  motor_shift: 16.4 - thigh_y    # -79.1 mm for thigh_y = 95.5
+  motor_shift: 16.3 - thigh_y    # -79.2 mm for thigh_y = 95.5
 ```
 
 With this formula the motor keeps its place on the parent link while `thigh_y` moves the joint point.

@@ -53,10 +53,12 @@ def test_find_motors_by_conditions():
 def test_find_robots_by_conditions():
     by_name = {e["name"]: e for e in find_robots()}
     assert by_name["asimpledog"]["ndof"] == 16 and by_name["asimpledog"]["motor"] == ["rs06"]
-    assert by_name["go2"]["motor"] == ["generic"] and by_name["go2"]["kind"] == "benchmark"
+    assert by_name["go2"]["motor"] == ["generic", "rs10p"] and by_name["go2"]["kind"] == "benchmark"
+    assert by_name["b2"]["motor"] == ["generic"]
     quadrupeds = [e["name"] for e in find_robots("ndof = 12", sort="mass")]
     assert quadrupeds == ["mini_cheetah", "go2", "anymal_b", "anymal_c", "spot", "b2"]
     assert [e["name"] for e in find_robots(motor="rs06")] == ["asimpledog", "motor_demo"]
+    assert [e["name"] for e in find_robots(motor="rs10p")] == ["go2"]
     assert [e["name"] for e in find_robots("ndof=12", mass=(None, 20))] == ["go2", "mini_cheetah"]
     with pytest.raises(SpecError, match="unknown robot value legs"):
         find_robots("legs = 4")
@@ -66,9 +68,10 @@ def test_the_motor_page_knows_which_robots_use_a_motor():
     from robot_bones.catalog import motor_users
     from robot_bones.server import motors_payload
 
-    assert motor_users() == {"rs06": ["asimpledog", "motor_demo"]}
+    assert motor_users() == {"rs06": ["asimpledog", "motor_demo"], "rs10p": ["go2"]}
     page = motors_payload()
     assert len(page["motors"]) == 10 and page["used_by"]["rs06"] == ["asimpledog", "motor_demo"]
+    assert page["used_by"]["rs10p"] == ["go2"]
     assert [m["name"] for m in motors_payload("tau_peak>=60")["motors"]] == ["rs03", "rs04"]
 
 

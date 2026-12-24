@@ -31,12 +31,14 @@ ROBOTS = [
         license=BSD,
         description=(
             "Unitree Go2, the small quadruped. Each leg has 3 joints. On the robot the knee motor sits at the top "
-            "of the thigh and drives the shank through a rod; in this model it sits on the knee."
+            "of the thigh and drives the shank through a rod; in this model a RobStride 10P sits on the knee."
         ),
         zh=dict(
             description="Unitree 小狗。每条腿 3 个关节。实机的膝电机在大腿上端，经连杆驱动小腿；"
-            "这个模型里膝电机在膝关节上。"
+            "这个模型里膝关节上是一台 RobStride 10P。"
         ),
+        # the motor of the library nearest to the knee's 45.4 N*m; with it every link keeps its centre of mass
+        motors={"calf": "rs10p"},
     ),
     dict(
         name="b2",

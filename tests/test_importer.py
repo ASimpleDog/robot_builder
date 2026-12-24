@@ -70,3 +70,10 @@ def test_import_takes_a_motor_from_the_library(tmp_path):
     mujoco.mj_forward(m, d)
     below = d.xanchor[m.joint("knee").id] - d.xanchor[m.joint("hip").id]
     assert below.tolist() == pytest.approx([0.0, 0.0, -0.2], abs=1e-6)
+
+
+def test_go2_has_a_library_motor_on_its_knees():
+    robot = resolve(load_spec("go2"))
+    motors = {j.name: j.motor.name for j in robot.joints()}
+    assert {motors[k] for k in motors if k.endswith("calf_joint")} == {"rs10p"}
+    assert {motors[k] for k in motors if not k.endswith("calf_joint")} == {"m24"}

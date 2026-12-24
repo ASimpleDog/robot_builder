@@ -48,13 +48,22 @@ layouts = [Design.load("asimpledog", preset=name) for name in Design.load("asimp
 - 电机沿关节轴移动（`motor_shift`），直到承载它的连杆的质心和原模型一致。
 - 剩下的差由连杆的 `com` 补上。
 - 原模型的连杆比装在它上面的电机部件还轻，或者质心仍然太靠近关节时，电机减轻。
-  `go2` 的膝电机是 0.50 kg，[按扭矩定尺寸的电机](motors.md)是 0.83 kg；实机上这台电机在大腿上端。
 
 `motor_shift`、`com` 的写法见[机器人文件](robot-files.md)。
 
+关节也可以直接用[电机库](motors.md)里的电机，尺寸、质量和扭矩都按那款电机来。
+`go2` 的膝关节装的是 RobStride 10P（42 N·m，0.46 kg）。原模型的膝关节是 45.4 N·m，实机上这台电机在大腿上端。
+电机库里 10P 的扭矩最接近，用它之后 `go2` 每根连杆的质心都和原模型一致。
+
+```bash
+bones import go2.xml go2 --motor calf=rs10p
+```
+
+`calf` 是匹配关节名的正则表达式。Python 里写 `import_model(xml, name, motors={"calf": "rs10p"})`。
+
 | 名字 | 原模型 | 原模型的许可证 | 轴位置最大偏差 | 连杆质心最大偏差 |
 | --- | --- | --- | --- | --- |
-| `go2` | MuJoCo Menagerie，`unitree_go2` | BSD-3-Clause | 0 mm | 0.6 mm |
+| `go2` | MuJoCo Menagerie，`unitree_go2` | BSD-3-Clause | 0 mm | 0 mm |
 | `b2` | `unitreerobotics/unitree_mujoco` | BSD-3-Clause | 0 mm | 0.3 mm |
 | `anymal_b` | MuJoCo Menagerie，`anybotics_anymal_b` | BSD-3-Clause | 0 mm | 0 mm |
 | `anymal_c` | MuJoCo Menagerie，`anybotics_anymal_c` | BSD-3-Clause | 0 mm | 0 mm |
@@ -69,7 +78,7 @@ layouts = [Design.load("asimpledog", preset=name) for name in Design.load("asimp
 最后一列比的是每根连杆连同电机的质心和原模型连杆的质心。
 
 每台的总质量和原模型一致。
-膝电机在膝关节上，腿绕自身各关节轴的转动惯量是原模型的 1.09 到 1.60 倍（`go2`）和 0.97 到 1.96 倍（`b2`）。
+膝电机在膝关节上，腿绕自身各关节轴的转动惯量是原模型的 1.08 到 1.52 倍（`go2`）和 0.97 到 1.96 倍（`b2`）。
 Spot 的髋取 45 N·m、膝取 115 N·m，来自 Spot SDK 的 URDF。
 
 ## 外观包

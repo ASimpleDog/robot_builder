@@ -49,13 +49,22 @@ The importer keeps every motor on its joint and gives each link the mass and the
 - A motor slides along its joint axis (`motor_shift`) until the link that carries it has the centre of mass of the source link.
 - The link's `com` holds the rest of the difference.
 - A motor becomes lighter where the source link weighs less than the motor parts on it, and where the link still balances too near the joint.
-  The knee motor of `go2` weighs 0.50 kg, and a [motor sized from its torque](motors.md) weighs 0.83 kg. On the robot this motor sits at the top of the thigh.
 
 [Robot files](robot-files.md) describes `motor_shift` and `com`.
 
+A joint can also take a motor of the [library](motors.md), with that motor's own size, mass and torque.
+The knees of `go2` carry a RobStride 10P (42 N·m, 0.46 kg). The source model gives the knee 45.4 N·m, and on the robot this motor sits at the top of the thigh.
+Of the library's motors the 10P is the nearest in torque, and with it every link of `go2` has the centre of mass of the source link.
+
+```bash
+bones import go2.xml go2 --motor calf=rs10p
+```
+
+`calf` is a regular expression on the joint name. In Python, `import_model(xml, name, motors={"calf": "rs10p"})` does the same.
+
 | Name | Source model | Licence of the source | Largest axis offset | Largest offset of a link's centre of mass |
 | --- | --- | --- | --- | --- |
-| `go2` | MuJoCo Menagerie, `unitree_go2` | BSD-3-Clause | 0 mm | 0.6 mm |
+| `go2` | MuJoCo Menagerie, `unitree_go2` | BSD-3-Clause | 0 mm | 0 mm |
 | `b2` | `unitreerobotics/unitree_mujoco` | BSD-3-Clause | 0 mm | 0.3 mm |
 | `anymal_b` | MuJoCo Menagerie, `anybotics_anymal_b` | BSD-3-Clause | 0 mm | 0 mm |
 | `anymal_c` | MuJoCo Menagerie, `anybotics_anymal_c` | BSD-3-Clause | 0 mm | 0 mm |
@@ -70,7 +79,7 @@ Each file keeps the source data under `meta.source_joints`, and the tests compar
 The last column compares the centre of mass of each link, motors included, with the source link.
 
 The total mass of each robot equals the source model.
-With the knee motor on the knee, the inertia of a leg about its joint axes is 1.09 to 1.60 times the source's for `go2` and 0.97 to 1.96 times for `b2`.
+With the knee motor on the knee, the inertia of a leg about its joint axes is 1.08 to 1.52 times the source's for `go2` and 0.97 to 1.96 times for `b2`.
 Spot uses 45 N·m for the hips and 115 N·m for the knees, from the URDF of the Spot SDK.
 
 ## Skins
