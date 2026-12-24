@@ -24,7 +24,7 @@ uv run python -m http.server 8000 -d site/build
 | --- | --- |
 | `--skip-docs` | 不构建文档，这样大约半分钟能构建完。 |
 | `--skip-builder` | 沿用输出目录里已有的 builder。 |
-| `--base-url URL` | 网站的公开地址，用来生成 `llms.txt` 里的链接。也可以用环境变量 `SITE_BASE_URL`。 |
+| `--base-url URL` | 网站的公开地址，用来生成 `llms.txt` 里的链接和[链接预览](#链接预览)的标签。也可以用环境变量 `SITE_BASE_URL`。 |
 | `-o FOLDER` | 写到别的目录。 |
 
 ## 主页的源文件
@@ -38,6 +38,7 @@ uv run python -m http.server 8000 -d site/build
 | `site/blend.js` | 算出网格格点之间的机器人：场景和 MuJoCo 模型。 |
 | `site/lineup.js` | 机器人库的 3D 场景。 |
 | `site/img/` | 图片。 |
+| `site/og.html` | 链接预览用的卡片。它不是网站的页面。 |
 | `site/paper.html` | 论文那一节。 |
 | `site/wrangler.jsonc` | 托管 `site/build/` 的 Cloudflare Worker。 |
 
@@ -79,7 +80,7 @@ W A S D 和页面上的四个方向键控制小跑，R 回到起点。
 
 ## 图片
 
-`tools/site_pictures.cjs` 用 Playwright 从构建好的网站上截图：小 builder 加载完之前页面显示的那张静态图，以及中英文两张机器人合影。
+`tools/site_pictures.cjs` 用 Playwright 从构建好的网站上截图：小 builder 加载完之前页面显示的那张静态图、中英文两张机器人合影、中英文两张链接预览卡片。
 
 ```bash
 uv run python tools/build_site.py --skip-docs
@@ -87,7 +88,15 @@ uv run python -m http.server 8000 -d site/build
 node tools/site_pictures.cjs http://127.0.0.1:8000 site/img
 ```
 
-截完再构建一次网站。
+截完再构建一次网站。第三个参数可以只截其中几种：`hero`、`lineup`、`og`，多个用逗号隔开。
+
+## 链接预览
+
+聊天软件和社交网站显示链接时读页面的 `og:` 标签。两个主页、builder、电机库和文档的每一页都有这些标签。
+图片是 `img/og-<language>.jpg`，1200 × 630 px：名字、`home.json` 里的一句话（`og_tagline`、`og_line`），旁边是查看器画的 `asimpledog`。
+卡片的源文件是 `site/og.html`。`tools/site_pictures.cjs` 把文字填进去，在构建好的网站地址下打开它，存成图片。中文卡片用的中文字体取自运行工具的那台机器。
+
+预览服务要绝对地址。给了 `--base-url`，标签里有 `og:url` 和图片的完整地址。没给时，主页和 builder 用相对路径指向图片，文档页不带这些标签。
 
 ## 论文
 

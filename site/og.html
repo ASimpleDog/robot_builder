@@ -1,0 +1,46 @@
+<!doctype html>
+<!-- The card that link previews show (og:image), 1200 x 630. tools/site_pictures.cjs fills the slots from home.json,
+     opens the page from the built site and saves it as img/og-<language>.png. The page is not part of the site. -->
+<html lang="{{lang}}">
+<head>
+<meta charset="utf-8">
+<title>{{title}}</title>
+<link rel="stylesheet" href="home.css">
+<style>
+  html, body { width: 1200px; height: 630px; overflow: hidden; }
+  #stage { position: absolute; inset: 0; }
+  .card { position: absolute; left: 56px; top: 50%; transform: translateY(-50%); width: 452px; padding: 38px 40px 40px; background: var(--panel); border: 1px solid var(--ink); }
+  .name { display: flex; align-items: center; gap: 18px; font-size: 96px; font-weight: 700; line-height: 1; letter-spacing: -0.01em; }
+  .name svg { width: 92px; height: 92px; flex: none; }
+  .name .knee { fill: var(--signal); }
+  .tagline { margin: 26px 0 0; font-size: 40px; line-height: 1.15; font-weight: 700; text-wrap: balance; }
+  .line { margin: 18px 0 0; font-size: 25px; line-height: 1.4; color: var(--ink-2); text-wrap: pretty; }
+  :lang(zh) .line { word-break: keep-all; }   /* a line ends at a space or a punctuation mark, not inside a word */
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<div class="card">
+  <div class="name"><svg viewBox="0 0 128 128" aria-hidden="true"><path fill="currentColor" d="M48.9 41.8L67.29 55.59A22 22 0 0 1 75.09 45.19L56.7 31.4ZM50.65 110.54L77.96 82.58A22 22 0 0 1 68.66 73.49L41.35 101.46Z"/><circle cx="40" cy="27" r="16" fill="none" stroke="currentColor" stroke-width="12"/><circle cx="46" cy="106" r="13" fill="currentColor"/><circle class="knee" cx="88" cy="63" r="17"/></svg>Bones</div>
+  <p class="tagline">{{og_tagline}}</p>
+  <p class="line">{{og_line}}</p>
+</div>
+<script type="module">
+import { Viewer } from './builder/viewer.js';
+
+const stage = document.getElementById('stage');
+const scene = await (await fetch('builder/data/scene_asimpledog.json')).json();
+const viewer = new Viewer(stage);
+const view = viewer.add(scene);
+view.vis.sites = false;                 // the key points belong to the builder
+view.refresh();
+viewer.fit({ immediate: true, pad: 0.98 });
+// the robot stands in the middle of what the text leaves free
+const w = stage.clientWidth, h = stage.clientHeight;
+viewer.camera.setViewOffset(w, h, -0.235 * w, 0, w, h);
+viewer.dirty = true;
+await document.fonts.ready;
+document.documentElement.classList.add('ready');
+</script>
+</body>
+</html>

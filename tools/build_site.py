@@ -8,12 +8,13 @@
     site/build/docs/             the documentation site (docs/build_docs.py)
 
 Run it from the repository root: `uv run python tools/build_site.py`. `--base-url` is the public address of the site;
-it gives absolute links in the documentation's `llms.txt`. `--skip-docs` leaves the documentation out, for a quick
-look at the homepage.
+it gives absolute links in the documentation's `llms.txt` and in the tags for link previews (`og:image`, `og:url`).
+`--skip-docs` leaves the documentation out, for a quick look at the homepage.
 
 The sources of the homepage are in `site/`: `home.html` is the page with `{{name}}` slots, `home.json` holds the
 texts of both languages, the style `home.css` and the scripts `home.js`, `blend.js` and `lineup.js` are copied as they
-are. `site/img/` holds the pictures; `tools/site_pictures.cjs` takes them from the built site.
+are. `site/img/` holds the pictures; `tools/site_pictures.cjs` takes them from the built site. `og.html` is the card
+that link previews show; the same tool saves it as `img/og-<language>.jpg`.
 """
 
 from __future__ import annotations
@@ -197,12 +198,40 @@ def render(template: str, values: dict) -> str:
     return re.sub(r"\{\{(\w+)\}\}", put, template)
 
 
-def write_home(out: Path, data: dict, texts: dict | None = None) -> None:
+def preview_image(base_url: str, language: str, root: str) -> str:
+    """Address of the card that link previews show: absolute with the site's address, else from the page."""
+    base = base_url.rstrip("/")
+    return f"{base}/img/og-{language}.jpg" if base else f"{root}img/og-{language}.jpg"
+
+
+def add_preview_tags(page: Path, description: str, alt: str, base_url: str = "") -> None:
+    """Give a page of the builder the tags that link previews read. Its English title is the title of the card."""
+    text = page.read_text(encoding="utf-8")
+    title = re.search(r'<title data-en="([^"]*)"', text).group(1)
+    rows = [
+        ("og:type", "website"),
+        ("og:site_name", "Bones"),
+        ("og:title", html.unescape(title)),
+        ("og:description", description),
+        *([("og:url", f"{base_url.rstrip('/')}/builder/{page.name}")] if base_url else []),
+        ("og:image", preview_image(base_url, "en", "../")),
+        ("og:image:width", "1200"),
+        ("og:image:height", "630"),
+        ("og:image:alt", alt),
+    ]
+    tags = "".join(f'<meta property="{name}" content="{html.escape(value, quote=True)}">\n' for name, value in rows)
+    tags += '<meta name="twitter:card" content="summary_large_image">\n'
+    page.write_text(text.replace("</head>", tags + "</head>", 1), encoding="utf-8")
+
+
+def write_home(out: Path, data: dict, texts: dict | None = None, base_url: str = "") -> None:
     """Write the two homepages, their style, script and pictures into ``out``.
 
-    ``texts`` is the content of ``site/home.json``; the file is read when it is not given.
+    ``texts`` is the content of ``site/home.json``; the file is read when it is not given. ``base_url`` is the
+    public address of the site; with it the tags for link previews hold absolute addresses.
     """
     texts = texts or json.loads((SITE / "home.json").read_text(encoding="utf-8"))
+    base = base_url.rstrip("/")
     template = (SITE / "home.html").read_text(encoding="utf-8")
     paper = texts.get("paper")  # {"title", "authors", "url"} once the paper is out
     for language in ("en", "zh"):
@@ -241,7 +270,14 @@ def write_home(out: Path, data: dict, texts: dict | None = None) -> None:
             y_max=_num(data["y"]["values"][-1]),
             y_start=_num(data["y"]["start"]),
             paper_html="",
+            og_locale="en_US" if language == "en" else "zh_CN",
+            og_locale_other="zh_CN" if language == "en" else "en_US",
+            og_image=preview_image(base, language, root),
+            og_url_html="",
         )
+        if base:
+            address = html.escape(f"{base}/{'' if language == 'en' else 'zh/'}", quote=True)
+            values["og_url_html"] = f'<meta property="og:url" content="{address}">\n'
         if paper:
             values["paper_html"] = render(
                 (SITE / "paper.html").read_text(encoding="utf-8"),
@@ -266,12 +302,16 @@ def main() -> None:
     out = a.out.resolve()
     out.mkdir(parents=True, exist_ok=True)
 
+    texts = json.loads((SITE / "home.json").read_text(encoding="utf-8"))
     if not a.skip_builder:
         export_static(
             out / "builder",
             home={"en": "../index.html", "zh": "../zh/index.html"},
             docs=None if a.skip_docs else {"en": "../docs/en/", "zh": "../docs/zh/"},
         )
+        for page, text in (("index.html", "way_builder_p"), ("motors.html", "way_motors_p")):
+            words = texts["texts"]
+            add_preview_tags(out / "builder" / page, words[text]["en"], words["og_alt"]["en"], a.base_url)
     data = hero_data()
     (out / "data").mkdir(exist_ok=True)
     (out / "data" / "hero.json").write_text(
@@ -279,11 +319,12 @@ def main() -> None:
     )
     for name, pack in hero_models().items():
         (out / "data" / f"hero_sim_{name}.json").write_text(json.dumps(pack, separators=(",", ":")), encoding="utf-8")
-    write_home(out, data)
+    write_home(out, data, texts, a.base_url)
     if not a.skip_docs:
         env = dict(os.environ, DOCS_IN_SITE="1")  # the sidebar then links to the other parts of the site
         if a.base_url:
             env["DOCS_BASE_URL"] = a.base_url.rstrip("/") + "/docs"
+            env["DOCS_PREVIEW_IMAGE"] = preview_image(a.base_url, "{language}", "")
         subprocess.run([sys.executable, str(ROOT / "docs" / "build_docs.py")], check=True, env=env)
         shutil.rmtree(out / "docs", ignore_errors=True)
         shutil.copytree(ROOT / "docs" / "build" / "html", out / "docs")

@@ -99,6 +99,11 @@ html_context = {
     "other_language": "en" if docs_language == "zh" else "zh",
     "other_language_name": "English" if docs_language == "zh" else "中文",
 }
+# tools/build_site.py sets DOCS_PREVIEW_IMAGE to the address of the card that link previews show, with {language}
+# where the language goes. Every page then carries the tags for link previews. See _templates/page.html.
+if os.environ.get("DOCS_PREVIEW_IMAGE"):
+    html_context["preview_image"] = os.environ["DOCS_PREVIEW_IMAGE"].replace("{language}", docs_language)
+    html_context["preview_locale"] = "zh_CN" if docs_language == "zh" else "en_US"
 # tools/build_site.py sets DOCS_IN_SITE: the documentation is then one part of the project site, two folders below
 # its root, and the sidebar links to the homepage, the builder and the motor page. See _templates/sidebar/site.html.
 if os.environ.get("DOCS_IN_SITE"):

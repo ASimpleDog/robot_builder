@@ -1,0 +1,19 @@
+{# The tags that link previews read. conf.py sets preview_image when the documentation is built as part of the
+   project site with its public address. #}
+{% extends "!page.html" %}
+{% block extrahead %}
+{{ super() }}
+{%- if preview_image %}
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Bones">
+<meta property="og:title" content="{{ title|striptags|e }}">
+<meta property="og:locale" content="{{ preview_locale }}">
+{%- if pageurl %}
+<meta property="og:url" content="{{ pageurl|e }}">
+{%- endif %}
+<meta property="og:image" content="{{ preview_image|e }}">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+{%- endif %}
+{% endblock %}

@@ -24,7 +24,7 @@ Then open <http://localhost:8000>.
 | --- | --- |
 | `--skip-docs` | Leave the documentation out. The build then takes about half a minute. |
 | `--skip-builder` | Keep the builder that is already in the folder. |
-| `--base-url URL` | The public address of the site, for the links in `llms.txt`. The variable `SITE_BASE_URL` does the same. |
+| `--base-url URL` | The public address of the site, for the links in `llms.txt` and for the [link previews](#link-previews). The variable `SITE_BASE_URL` does the same. |
 | `-o FOLDER` | Write to another folder. |
 
 ## Sources of the homepage
@@ -38,6 +38,7 @@ Then open <http://localhost:8000>.
 | `site/blend.js` | The robot between the nodes of the grid: its scene and its MuJoCo model. |
 | `site/lineup.js` | The 3D scene with the robots of the library. |
 | `site/img/` | The pictures. |
+| `site/og.html` | The card that link previews show. It is not a page of the site. |
 | `site/paper.html` | The section for the paper. |
 | `site/wrangler.jsonc` | The Cloudflare Worker that serves `site/build/`. |
 
@@ -79,7 +80,7 @@ Until the scene has loaded, and in a browser without WebGL, the page shows the p
 
 ## Pictures
 
-`tools/site_pictures.cjs` takes the pictures from the built site with Playwright: the still image that the page shows until the small builder has loaded, and the picture of the row of robots in both languages.
+`tools/site_pictures.cjs` takes the pictures from the built site with Playwright: the still image that the page shows until the small builder has loaded, the picture of the row of robots in both languages, and the card for link previews in both languages.
 
 ```bash
 uv run python tools/build_site.py --skip-docs
@@ -87,7 +88,15 @@ uv run python -m http.server 8000 -d site/build
 node tools/site_pictures.cjs http://127.0.0.1:8000 site/img
 ```
 
-Build the site again afterwards.
+Build the site again afterwards. A third argument takes only some of the pictures: `hero`, `lineup` or `og`, or several with commas between.
+
+## Link previews
+
+A chat app or a social site that shows a link reads the `og:` tags of the page. Each homepage, the builder, the motor page and every page of the documentation carry them.
+The picture is `img/og-<language>.jpg`, 1200 × 630 px: the name, one sentence from `home.json` (`og_tagline`, `og_line`) and `asimpledog` drawn by the viewer.
+`site/og.html` is the card. `tools/site_pictures.cjs` fills in its texts, opens it under the address of the built site and saves the picture. The Chinese card takes its Chinese typeface from the machine that runs the tool.
+
+Preview services need absolute addresses. With `--base-url` the tags hold `og:url` and the full address of the picture. Without it the homepages and the builder name the picture by a relative path, and the documentation has no tags.
 
 ## The paper
 

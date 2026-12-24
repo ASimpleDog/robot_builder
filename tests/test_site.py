@@ -114,7 +114,7 @@ def test_every_text_has_both_languages():
 
 
 def test_every_text_is_used():
-    pages = (SITE / "home.html").read_text(encoding="utf-8") + (SITE / "paper.html").read_text(encoding="utf-8")
+    pages = "".join((SITE / name).read_text(encoding="utf-8") for name in ("home.html", "paper.html", "og.html"))
     slots = set(re.findall(r"\{\{(\w+)\}\}", pages))
     assert set(TEXTS["texts"]) <= slots, sorted(set(TEXTS["texts"]) - slots)
 
@@ -148,6 +148,61 @@ def test_pages_render_in_both_languages(tool, hero, tmp_path):
     assert 'id="lineup" data-src="builder/data/" data-open="builder/index.html?lang=en"' in en
     for picture in re.findall(r'src="(img/[^"]+)"', en):
         assert (tmp_path / picture).is_file(), picture
+
+
+def _jpeg_size(path):
+    """Width and height of a JPEG file, read from its frame header."""
+    data = path.read_bytes()
+    at = 2
+    while at < len(data):
+        marker, length = data[at + 1], int.from_bytes(data[at + 2 : at + 4], "big")
+        if 0xC0 <= marker <= 0xCF and marker not in (0xC4, 0xC8, 0xCC):
+            return int.from_bytes(data[at + 7 : at + 9], "big"), int.from_bytes(data[at + 5 : at + 7], "big")
+        at += 2 + length
+    raise ValueError(f"{path} has no frame header")
+
+
+def test_pages_carry_the_tags_for_link_previews(tool, hero, tmp_path):
+    """Each homepage names the card of its language; with the site's address the addresses are absolute."""
+
+    def tags(page):
+        return dict(re.findall(r'<meta property="(og:[\w:]+)" content="([^"]*)">', page))
+
+    tool.write_home(tmp_path, hero)
+    en = tags((tmp_path / "index.html").read_text(encoding="utf-8"))
+    zh = tags((tmp_path / "zh" / "index.html").read_text(encoding="utf-8"))
+    assert en["og:image"] == "img/og-en.jpg" and zh["og:image"] == "../img/og-zh.jpg" and "og:url" not in en
+    assert en["og:title"] == TEXTS["texts"]["title"]["en"] and zh["og:title"] == TEXTS["texts"]["title"]["zh"]
+    assert en["og:locale"] == "en_US" and zh["og:locale"] == "zh_CN" and zh["og:locale:alternate"] == "en_US"
+    assert en["og:image:alt"] and zh["og:image:alt"] != en["og:image:alt"]
+    for language in ("en", "zh"):
+        card = tmp_path / "img" / f"og-{language}.jpg"
+        assert _jpeg_size(card) == (int(en["og:image:width"]), int(en["og:image:height"])) == (1200, 630)
+        assert card.stat().st_size < 300_000, "small enough for every preview service"
+
+    tool.write_home(tmp_path, hero, base_url="https://bones.example/")
+    en_page = (tmp_path / "index.html").read_text(encoding="utf-8")
+    en, zh = tags(en_page), tags((tmp_path / "zh" / "index.html").read_text(encoding="utf-8"))
+    assert en["og:url"] == "https://bones.example/" and zh["og:url"] == "https://bones.example/zh/"
+    assert en["og:image"] == "https://bones.example/img/og-en.jpg"
+    assert zh["og:image"] == "https://bones.example/img/og-zh.jpg"
+    assert '<meta name="twitter:card" content="summary_large_image">' in en_page
+
+
+def test_builder_pages_get_the_tags_for_link_previews(tool, tmp_path):
+    from robot_bones.static_site import WEB_DIR
+
+    for name in ("index.html", "motors.html"):
+        page = tmp_path / name
+        page.write_text((WEB_DIR / name).read_text(encoding="utf-8"), encoding="utf-8")
+        tool.add_preview_tags(page, "What the page is & does.", "The card.", "https://bones.example")
+        text = page.read_text(encoding="utf-8")
+        head = text[: text.index("</head>")]
+        assert f'<meta property="og:url" content="https://bones.example/builder/{name}">' in head
+        assert '<meta property="og:image" content="https://bones.example/img/og-en.jpg">' in head
+        assert '<meta property="og:description" content="What the page is &amp; does.">' in head
+        assert re.search(r'<meta property="og:title" content="Bones: [a-z ]+">', head)
+        assert text.count("</head>") == 1 and text.count("og:image:alt") == 1
 
 
 def test_paper_section_appears_with_a_paper(tool, hero, tmp_path):

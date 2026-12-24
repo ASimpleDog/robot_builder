@@ -6,6 +6,15 @@
       "en": "Bones describes a robot by its motors and links. One robot file gives the MuJoCo model, the URDF and the Autodesk Fusion design.",
       "zh": "Bones 用电机和连杆描述机器人，一份机器人文件生成 MuJoCo 模型、URDF 和 Autodesk Fusion 设计。"
     },
+    "og_tagline": {"en": "Robots from parameters", "zh": "用参数生成机器人"},
+    "og_line": {
+      "en": "One robot file gives the MuJoCo model, the URDF and the Fusion design.",
+      "zh": "一份机器人文件生成 MuJoCo 模型、URDF 和 Fusion 设计。"
+    },
+    "og_alt": {
+      "en": "The Bones logo and name beside a four-legged robot drawn as motors and rods.",
+      "zh": "Bones 的标志和名字，旁边是一台用电机和圆杆画出的四足机器人。"
+    },
     "skip": {"en": "Skip to the content", "zh": "跳到正文"},
     "nav_label": {"en": "Site", "zh": "站点"},
     "nav_builder": {"en": "Builder", "zh": "Builder"},
