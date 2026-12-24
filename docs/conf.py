@@ -105,7 +105,7 @@ if os.environ.get("DOCS_IN_SITE"):
     html_context["site_links"] = [
         ("主页" if docs_language == "zh" else "Home", "zh/index.html" if docs_language == "zh" else "index.html"),
         ("Builder", f"builder/index.html?lang={docs_language}"),
-        ("电机库" if docs_language == "zh" else "Motors", f"builder/motors.html?lang={docs_language}"),
+        ("电机库" if docs_language == "zh" else "Actuators", f"builder/motors.html?lang={docs_language}"),
     ]
 html_sidebars = {
     "**": [

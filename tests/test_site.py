@@ -92,7 +92,7 @@ def test_pages_render_in_both_languages(tool, hero, tmp_path):
     for maker, motors in (("Damiao", 24), ("CubeMars", 12), ("RobStride", 10), ("Unitree", 1)):
         assert f'<td><a href="builder/motors.html?lang=en">{maker}</a></td><td>{motors}</td>' in en
     assert "<code>asimpledog</code>" in en
-    assert 'href="builder/motors.html?lang=en">Motors</a>' in en and "../builder/motors.html?lang=zh" in zh
+    assert 'href="builder/motors.html?lang=en">Actuators</a>' in en and "../builder/motors.html?lang=zh" in zh
     assert re.search(r"rs10p\s+42\s+14\s+125", en)
     assert (tmp_path / "home.css").is_file() and (tmp_path / "home.js").is_file()
     for picture in re.findall(r'src="(img/[^"]+)"', en):

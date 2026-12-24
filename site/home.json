@@ -9,7 +9,7 @@
     "skip": {"en": "Skip to the content", "zh": "跳到正文"},
     "nav_label": {"en": "Site", "zh": "站点"},
     "nav_builder": {"en": "Builder", "zh": "Builder"},
-    "nav_motors": {"en": "Motors", "zh": "电机库"},
+    "nav_motors": {"en": "Actuators", "zh": "电机库"},
     "nav_docs": {"en": "Docs", "zh": "文档"},
     "other_name": {"en": "中文", "zh": "English"},
 
@@ -76,7 +76,7 @@
       "en": "The web viewer of the package. It shows each robot, lines them up at one scale and runs a MuJoCo simulation in the browser.",
       "zh": "包自带的网页查看器。可以看每台机器人，把它们按同一比例排开，还能在浏览器里跑 MuJoCo 仿真。"
     },
-    "way_motors": {"en": "Motor library", "zh": "电机库"},
+    "way_motors": {"en": "Actuator library", "zh": "电机库"},
     "way_motors_p": {
       "en": "Every motor of the library at one scale. Filter and sort them, and see the dimensions and the data-sheet values of each.",
       "zh": "库里的电机按同一比例排开，可以筛选和排序，每款都有尺寸图和数据手册的数值。"
