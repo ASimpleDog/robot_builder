@@ -80,6 +80,16 @@ bones import go2.xml go2 --motor calf=rs10p --damping source
 
 In Python this is `import_model(xml, name, damping="source")`.
 
+`ur5e` is an arm of joint modules: each motor sits in the end of the link that carries it.
+With `--slide link` the importer centres every motor on the link that carries it and does not move it for the centre of mass.
+The links' `com` then holds the centre of mass of each link.
+
+```bash
+bones import ur5e.xml ur5e --slide link
+```
+
+In Python this is `import_model(xml, name, slide="link")`.
+
 | Name | Source model | Licence of the source | Largest axis offset | Largest offset of a link's centre of mass |
 | --- | --- | --- | --- | --- |
 | `go2` | MuJoCo Menagerie, `unitree_go2` | BSD-3-Clause | 0 mm | 0 mm |
@@ -88,7 +98,7 @@ In Python this is `import_model(xml, name, damping="source")`.
 | `anymal_c` | MuJoCo Menagerie, `anybotics_anymal_c` | BSD-3-Clause | 0 mm | 0 mm |
 | `mini_cheetah` | `Improbable-AI/rapid-locomotion-rl` (URDF) | MIT | 0 mm | 37.6 mm |
 | `spot` | MuJoCo Menagerie, `boston_dynamics_spot` | BSD-3-Clause | 0 mm | 0.7 mm |
-| `tron1` | `limxdynamics/robot-description`, `PF_TRON1A` | Apache-2.0 | 0 mm | 1 mm |
+| `tron1` | `limxdynamics/robot-description`, `PF_TRON1A` | Apache-2.0 | 0 mm | 0.3 mm |
 | `g1` | MuJoCo Menagerie, `unitree_g1` | BSD-3-Clause | 0.03 mm | 1 mm |
 | `ur5e` | MuJoCo Menagerie, `universal_robots_ur5e` | BSD-3-Clause | 0 mm | 26.7 mm |
 

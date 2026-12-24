@@ -49,67 +49,67 @@ base:
       link:
         name: shoulder_link
         mass: 1.863
-        com: [0, 38.4, 6.4]
+        com: [0, -0.7, 6.4]
         shape: {type: ball_rod, ball: false}
         children:
           - name: shoulder_lift_joint
             motor: m150
             out: [0, shoulder_lift_y, 0]
             z: [0, 1, 0]
-            motor_shift: -8 - shoulder_lift_y
+            motor_shift: 36.1 - shoulder_lift_y
             range: [-360, 360]
             init: -90
             link:
               name: upper_arm_link
               mass: 6.556
-              com: [164.9, -19.2, 0]
+              com: [164.9, 3.1, 0]
               shape: {type: ball_rod, ball: false}
               children:
                 - name: elbow_joint
                   motor: m150
                   out: [elbow_x, elbow_y, 0]
                   z: [0, -1, 0]
-                  motor_shift: -57.1 + elbow_y
+                  motor_shift: 36.1 + elbow_y
                   sign: -1
                   range: [-179.99, 179.99]
                   init: 90
                   link:
                     name: forearm_link
                     mass: 1.551
-                    com: [150.9, 4.8, 0]
+                    com: [150.9, -11.7, 0]
                     shape: {type: ball_rod, ball: false}
                     children:
                       - name: wrist_1_joint
                         motor: m28
                         out: [wrist_1_x, 0, 0]
                         z: [0, 1, 0]
-                        motor_shift: -54.1
+                        motor_shift: 24.9
                         range: [-360, 360]
                         init: -90
                         link:
                           name: wrist_1_link
                           mass: 0.618
-                          com: [0, 144.8, -8.9]
+                          com: [0, 137.1, 0.5]
                           shape: {type: ball_rod, ball: false}
                           children:
                             - name: wrist_2_joint
                               motor: m28
                               out: [0, wrist_2_y, 0]
                               z: [0, 0, -1]
-                              motor_shift: 14.2
+                              motor_shift: 24.9
                               range: [-360, 360]
                               init: -90
                               link:
                                 name: wrist_2_link
                                 mass: 0.618
-                                com: [0, 10.2, -108.5]
+                                com: [0, -0.5, -107.4]
                                 shape: {type: ball_rod, ball: false}
                                 children:
                                   - name: wrist_3_joint
                                     motor: m28
                                     out: [0, 0, wrist_3_z]
                                     z: [0, 1, 0]
-                                    motor_shift: 12.7
+                                    motor_shift: 24.9
                                     range: [-360, 360]
                                     link:
                                       name: wrist_3_link

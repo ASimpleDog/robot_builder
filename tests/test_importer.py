@@ -2,6 +2,7 @@
 and joints that keep the damping of the source joints."""
 
 import mujoco
+import numpy as np
 import pytest
 
 from robot_bones import build, load_motor, load_spec, resolve
@@ -164,3 +165,58 @@ def test_benchmark_robots_keep_the_joint_damping_their_sources_state(name):
     else:
         assert all(j.damping is None for j in robot.joints())
         assert damping == pytest.approx({j.name: j.motor.properties["damping"] for j in robot.joints()})
+
+
+def _along_axis(robot, name):
+    """How far the motor centre of joint ``name`` lies, along its axis, from the plane of the joint point of the
+    link that carries it (mm)."""
+    j = next(j for j in robot.joints() if j.name == name)
+    return float(j.p_center @ j.z)
+
+
+def test_import_can_centre_the_motors_on_their_links(tmp_path):
+    """The thigh of this source carries its mass 30 mm to one side. ``slide="mass"`` moves the knee motor that way
+    until the thigh balances where the source's does; ``slide="link"`` centres the motor on the thigh."""
+    src = tmp_path / "side.xml"
+    src.write_text(LEG.replace('fromto="0 0 0 0 0 -0.2" size="0.02"', 'fromto="0 .03 0 0 .03 -0.2" size="0.02"'))
+
+    def knee_of(**options):
+        robot = resolve(load_spec(import_model(src, "side", out_dir=tmp_path / "robots", skin=False, **options)))
+        return next(j for j in robot.joints() if j.name == "knee"), build(robot, scene=False).model
+
+    knee, m = knee_of(slide="link")
+    assert float(knee.p_center @ knee.z) == pytest.approx(0.0, abs=0.06)
+    assert knee.shift == pytest.approx(knee.motor.total_len / 2.0, abs=0.06)
+    assert float(m.body_mass.sum()) == pytest.approx(5.35, abs=0.002)
+    # the thigh's own mass makes up for it as far as the box around the source link lets it be centred
+    assert float(m.body("thigh").ipos[1]) == pytest.approx(0.03, abs=0.006)
+    knee, m = knee_of()
+    assert float(knee.p_center[1]) > 5.0
+    assert float(m.body("thigh").ipos[1]) == pytest.approx(0.03, abs=0.001)
+    with pytest.raises(ValueError, match="slide"):
+        knee_of(slide="centre")
+
+
+def test_import_command_takes_the_slide_option(tmp_path, monkeypatch):
+    monkeypatch.setenv("BONES_HOME", str(tmp_path / "home"))
+    src = tmp_path / "leg.xml"
+    src.write_text(LEG, encoding="utf-8")
+    assert main(["import", str(src), "leg", "--no-skin", "--slide", "link"]) == 0
+    robot = resolve(load_spec(tmp_path / "home" / "robots" / "leg.yaml"))
+    assert _along_axis(robot, "knee") == pytest.approx(0.0, abs=0.06)
+
+
+def test_ur5e_has_each_motor_in_the_end_of_the_link_that_carries_it():
+    """The arm is built from joint modules. Every motor past the base is centred where its link reaches the axis,
+    and the upper arm, between two parallel axes 131 mm apart along them, is a rod square to both."""
+    robot = resolve(load_spec("ur5e"))
+    for j in robot.joints():
+        if j.name != "shoulder_pan_joint":
+            assert _along_axis(robot, j.name) == pytest.approx(0.0, abs=0.06), j.name
+    upper = next(x for x in robot.links() if x.name == "upper_arm_link")
+    rod = next(p for p in upper.prims if p["tag"] == "limb_0")
+    stub = next(p for p in upper.prims if p["tag"] == "limb_stub_0")
+    elbow = upper.joints[0]
+    # the rod ends on the mounting face, one flange height from the plane of the upper arm's own joint point
+    assert abs(float((rod["p1"] - rod["p0"]) @ elbow.z)) == pytest.approx(elbow.motor.geometry["h_flange"])
+    assert float(np.linalg.norm(np.cross(stub["p1"] - stub["p0"], elbow.z))) < 1e-6

@@ -79,6 +79,16 @@ bones import go2.xml go2 --motor calf=rs10p --damping source
 
 Python 里写 `import_model(xml, name, damping="source")`。
 
+`ur5e` 是关节模组串起来的机械臂，每台电机都装在带它的那根连杆的端头里。
+加上 `--slide link`，导入器把每台电机居中放在带它的连杆上，不再为了质心去移动电机，
+各连杆的质心由连杆的 `com` 给出。
+
+```bash
+bones import ur5e.xml ur5e --slide link
+```
+
+Python 里写 `import_model(xml, name, slide="link")`。
+
 | 名字 | 原模型 | 原模型的许可证 | 轴位置最大偏差 | 连杆质心最大偏差 |
 | --- | --- | --- | --- | --- |
 | `go2` | MuJoCo Menagerie，`unitree_go2` | BSD-3-Clause | 0 mm | 0 mm |
@@ -87,7 +97,7 @@ Python 里写 `import_model(xml, name, damping="source")`。
 | `anymal_c` | MuJoCo Menagerie，`anybotics_anymal_c` | BSD-3-Clause | 0 mm | 0 mm |
 | `mini_cheetah` | `Improbable-AI/rapid-locomotion-rl`（URDF） | MIT | 0 mm | 37.6 mm |
 | `spot` | MuJoCo Menagerie，`boston_dynamics_spot` | BSD-3-Clause | 0 mm | 0.7 mm |
-| `tron1` | `limxdynamics/robot-description`，`PF_TRON1A` | Apache-2.0 | 0 mm | 1 mm |
+| `tron1` | `limxdynamics/robot-description`，`PF_TRON1A` | Apache-2.0 | 0 mm | 0.3 mm |
 | `g1` | MuJoCo Menagerie，`unitree_g1` | BSD-3-Clause | 0.03 mm | 1 mm |
 | `ur5e` | MuJoCo Menagerie，`universal_robots_ur5e` | BSD-3-Clause | 0 mm | 26.7 mm |
 

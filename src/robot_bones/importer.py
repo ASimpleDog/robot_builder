@@ -247,6 +247,7 @@ def import_model(
     motor_mass="source",
     motors=None,
     damping="motor",
+    slide="mass",
     verbose=False,
 ) -> Path:
     """Write ``robots/<name>.yaml`` (and ``skins/<name>.rgsk``) from the model at ``xml``.
@@ -262,9 +263,14 @@ def import_model(
     with its own size, mass and torque instead of one estimated from the peak torque.
     ``damping="motor"`` leaves the damping of a joint to its motor; ``"source"`` gives each joint the damping of
     the source joint (N*m*s/rad), also where that is zero.
+    ``slide`` says how far a motor is slid along its axis. ``"mass"``: until the link that carries it balances
+    where the source link does. ``"link"``: until the motor is centred on the link that carries it, as in an arm
+    built from joint modules; the links then say where their own mass is centred.
     """
     if damping not in ("motor", "source"):
         raise ValueError(f"damping is 'motor' or 'source', not {damping!r}")
+    if slide not in ("mass", "link"):
+        raise ValueError(f"slide is 'mass' or 'link', not {slide!r}")
     m = load_source(xml)
     d = mujoco.MjData(m)
     mujoco.mj_forward(m, d)
@@ -946,12 +952,29 @@ def import_model(
     if lightened:
         notes.append(f"lighter motors on {len(lightened)} joints, so that their links weigh what the source says")
 
-    def slide():
+    def centre_on_links():
+        """Every motor is centred where the link that carries it reaches its axis: at the foot of the perpendicular
+        from that link's own joint point. Its output faces the joint point of the link it turns. A motor of the root
+        link keeps its output face on the joint point."""
+        for c in nodes:
+            if c.canon is not None or c.parent is None:
+                continue
+            off = c.anchor - c.parent.anchor
+            along = float(np.dot(off, motor_z(c)[0]))
+            if along < -0.5:
+                c.zs, along = -motor_z(c)[1], -along
+            c.shift = motors[c.motor].total_len / 2.0 - along
+        settle()
+
+    def slide_motors():
+        if slide == "link":
+            centre_on_links()
+            return
         for _ in range(12):  # every motor on its joint, slid along its axis
             if follow_com(render()[0]) < 0.2:
                 break
 
-    slide()
+    slide_motors()
     centre_structures()
     if motor_mass == "source":
         fitted = set()
@@ -963,7 +986,7 @@ def import_model(
             for n in nodes + [base]:
                 n.com = None
             settle()
-            slide()
+            slide_motors()
             centre_structures()
         if fitted:
             notes.append(f"lighter motors on {len(fitted)} joints, so that their links balance where the source's do")

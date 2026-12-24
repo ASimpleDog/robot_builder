@@ -133,7 +133,9 @@ def cmd_import(a):
         if not (joint and sep and motor):
             raise SpecError(f"--motor takes JOINT=MOTOR, got '{item}'")
         motors[joint] = motor
-    path = import_model(a.xml, a.name, label=a.label, skin=not a.no_skin, motors=motors, damping=a.damping)
+    path = import_model(
+        a.xml, a.name, label=a.label, skin=not a.no_skin, motors=motors, damping=a.damping, slide=a.slide
+    )
     print(f"wrote {path}")
 
 
@@ -371,6 +373,13 @@ def main(argv=None):
         choices=["motor", "source"],
         default="motor",
         help="where the damping of a joint comes from: its motor (default) or the joint of the source model",
+    )
+    s.add_argument(
+        "--slide",
+        choices=["mass", "link"],
+        default="mass",
+        help="how far a motor is slid along its axis: until its link balances where the source link does (default), "
+        "or until the motor is centred on the link that carries it",
     )
     s.set_defaults(fn=cmd_import)
     s = sub.add_parser("urdf", help="write URDF and an actuator table")

@@ -139,6 +139,7 @@ ROBOTS = [
         license=BSD,
         description="Universal Robots UR5e, a 6-axis arm on a fixed base.",
         zh=dict(label="UR5e 机械臂", description="Universal Robots UR5e，6 轴单臂，固定基座。"),
+        slide="link",
     ),
 ]
 
