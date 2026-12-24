@@ -61,7 +61,20 @@ motor_out                         0.000      0.000    121.500
 
 ## 电机库
 
-包里自带 RobStride 全系列。`bones motors` 打印整张表：
+包里自带四个厂家的 47 款电机：
+
+| 厂家 | 款数 | 峰值扭矩 N·m | 质量 kg |
+| --- | --- | --- | --- |
+| RobStride（灵足时代） | 10 | 5.5 到 120 | 0.191 到 1.42 |
+| Damiao（达妙） | 24 | 3 到 400 | 0.15 到 2.7 |
+| CubeMars | 12 | 4.1 到 120 | 0.19 到 0.94 |
+| Unitree（宇树） | 1 | 23.7 | 0.53 |
+
+`bones motors` 打印全部电机，加一个 `vendor` 条件就只列一家的：
+
+```bash
+bones motors vendor=RobStride
+```
 
 ```text
 name         peak N·m  rated   rpm  ratio     kg   D mm   L mm  label
@@ -86,17 +99,25 @@ rs04              120     40   200      9  1.420  120.0   55.7  RobStride RS04
 
 ## 厂家模型
 
-这十款电机在 `library/motor_skins/` 里各有一份厂家模型的网格，由
-[RobStride/Product_Information](https://github.com/RobStride/Product_Information) 里的 STEP 文件转成。
-网格放在电机坐标系里，落在三个圆柱里面，[电机库](#motor-library)页面把两者叠在一起画。
+RobStride、达妙和 CubeMars 的电机在 `library/motor_skins/` 里各有一份厂家模型的网格，由各家公开的 STEP 文件转成。
+网格放在电机坐标系里：安装面在 `z = 0`，输出端朝 `+z`，出线口朝 `+x`。
+[电机库](#motor-library)页面把网格和三个圆柱叠在一起画。
 
-重新生成网格：
+| 厂家 | STEP 文件 |
+| --- | --- |
+| RobStride | [RobStride/Product_Information](https://github.com/RobStride/Product_Information) |
+| 达妙 | [dmBots](https://github.com/dmBots)，每款电机一个仓库 |
+| CubeMars | [Darrell-Song/CubeMars](https://github.com/Darrell-Song/CubeMars) |
+
+重新生成某一家的网格：
 
 ```bash
 git clone https://github.com/RobStride/Product_Information
-uv run --isolated --with cadquery-ocp python tools/import_motor_skins.py Product_Information --measure
+uv run --isolated --with cadquery-ocp python tools/import_motor_skins.py robstride Product_Information --measure
 ```
 
+第一个参数写 `robstride`、`damiao` 或 `cubemars`，第二个参数是放这家文件的文件夹。
+达妙的文件夹里放各个电机仓库的克隆。
 加 `--measure` 会把每个模型的外轮廓和电机文件里的尺寸并排打印出来。
 自己的电机用 `robot_bones.skins.write_motor_pack` 写网格，文件在 `$BONES_HOME/motor_skins/<名字>.rgsk`。
 
@@ -105,14 +126,16 @@ uv run --isolated --with cadquery-ocp python tools/import_motor_skins.py Product
 在命令后面写条件，电机要同时满足所有条件：
 
 ```bash
-bones motors "tau_peak>=20" "mass<1" --sort=-torque_density
+bones motors "tau_peak>=20" "mass<0.5" --sort=-torque_density
 ```
 
 ```text
 name         peak N·m  rated   rpm  ratio     kg   D mm   L mm  label
+dm_j4340           40     12    56     40  0.362   57.0   53.3  Damiao DM-J4340-2EC
+dm_j4340p          40     12    56     40  0.381   57.0   56.5  Damiao DM-J4340P-2EC
 rs10p              42     14   125     25  0.460   57.0   60.6  RobStride 10P
-rs03               60     20   200      9  0.880  106.0   56.6  RobStride RS03
-rs06               36     11   480      9  0.621   88.0   50.5  RobStride RS06
+ak45_36            24      8    52     36  0.349   55.0   54.5  CubeMars AK45-36 V3.0 KV80
+ak80_9             22      9   570      9  0.490   98.0   38.5  CubeMars AK80-9 V3.0 KV100
 ```
 
 条件的写法是 `<名字> <运算符> <值>`，运算符有 `>=`、`<=`、`>`、`<`、`=`。
@@ -133,7 +156,7 @@ rs06               36     11   480      9  0.621   88.0   50.5  RobStride RS06
 ```python
 from robot_bones import find_motors
 
-for motor in find_motors("tau_peak >= 20", "mass < 1", sort="-torque_density"):
+for motor in find_motors("tau_peak >= 20", "mass < 0.5", sort="-torque_density"):
     print(motor.file, motor.properties["tau_peak"], motor.properties["mass"])
 
 light = find_motors(tau_peak=(10, None), vendor="RobStride", sort="mass")

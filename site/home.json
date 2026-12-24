@@ -60,13 +60,14 @@
     "motors_caption": {"en": "Motors", "zh": "电机"},
     "robots_caption": {"en": "Robots", "zh": "机器人"},
     "th_name": {"en": "Name", "zh": "名称"},
-    "th_model": {"en": "Model", "zh": "型号"},
+    "th_maker": {"en": "Maker", "zh": "厂家"},
+    "th_models": {"en": "Motors", "zh": "款数"},
     "th_robot": {"en": "Robot", "zh": "机器人"},
     "th_tau": {"en": "Peak N·m", "zh": "峰值 N·m"},
     "th_dof": {"en": "Joints", "zh": "关节"},
     "find_p": {
-      "en": "A search takes conditions on any value of a motor. These are the motors with a peak torque of 20 N·m or more that weigh less than 1 kg:",
-      "zh": "检索时可以对电机的任何一项数值写条件。下面是峰值扭矩不低于 20 N·m、质量小于 1 kg 的电机："
+      "en": "A search takes conditions on any value of a motor. These are the motors with a peak torque of 40 N·m or more that weigh less than 0.5 kg:",
+      "zh": "检索时可以对电机的任何一项数值写条件。下面是峰值扭矩不低于 40 N·m、质量小于 0.5 kg 的电机："
     },
 
     "use_h": {"en": "Where to go next", "zh": "接下来看哪里"},

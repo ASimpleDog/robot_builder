@@ -69,15 +69,18 @@ iMuninn takes the dimensions and the frames from Apple's dimensional drawing of 
 Design Guidelines.
 
 
-6. Appearance meshes of RobStride motors
+6. Appearance meshes of motors
 
 Files: src/robot_bones/library/motor_skins/*.rgsk
+
+Each file holds the outer faces of the maker's model of one motor as a mesh of 8,000 to 24,000 triangles,
+moved into the motor frame of this package. tools/import_motor_skins.py writes the files.
+
+RobStride
+
 Copyright: RobStride
 Source: https://github.com/RobStride/Product_Information, folder "Product Literature/CAN2.0".
         RobStride publishes these files without a licence text.
-
-Each file holds the outer faces of the maker's model of one motor as a mesh of about 20,000 triangles,
-moved into the motor frame of this package. tools/import_motor_skins.py writes the files.
 
   File              STEP file in the source folder
   edulite05.rgsk    EL05/el05.stp
@@ -90,6 +93,60 @@ moved into the motor frame of this package. tools/import_motor_skins.py writes t
   rs05.rgsk         RS05/RS05-20261109.stp
   rs06.rgsk         RS06/RS06-20261223.stp
   rs10p.rgsk        10P/RS10P-20261030.stp
+
+Damiao
+
+Copyright: Shenzhen Damiao Technology Co., Ltd.
+Source: https://github.com/dmBots, one repository for each motor.
+        The repositories have no licence text. The manuals in them say that the product and the manual
+        are the copyright of Shenzhen Damiao Technology Co., Ltd. and may not be copied without permission.
+
+  File                STEP file, after the name of its repository
+  dm_j10010.rgsk      DM-J10010-2EC/models/3d/DM-J10010-2EC-3D-20261212.stp.gz
+  dm_j10010l.rgsk     DM-J10010L-2EC/models/3d/DM-J10010L-2EC-3D-20261212.stp
+  dm_j10422p.rgsk     DM-J10422P-2EC/models/3d/DM-J10422P-2EC-3D-20261212.stp
+  dm_j3507.rgsk       DM-J3507-2EC/models/3d/DM-J3507-2EC-3D-20261212.stp
+  dm_j4310.rgsk       DM-J4310-2EC/models/3d/DM-J4310-2EC-2D-20261130(新版).stp
+  dm_j4310m.rgsk      DM-J4310M-2EC/models/3d/DM-J4310M-2EC-3D-20261130.stp
+  dm_j4310p.rgsk      DM-J4310P-2EC/models/3d/DM-J4310P-2EC-3D-20261130(新款).stp
+  dm_j4340.rgsk       DM-J4340-2EC/models/3d/DM-J4340-2EC-3D-20261201(新款).stp
+  dm_j4340p.rgsk      DM-J4340P-2EC/models/3d/DM-J4340P-2EC-3D-20261201(新款).stp
+  dm_j6006.rgsk       DM-J6006-2EC/models/3d/DM-J6006-2EC-3D-20261212.stp
+  dm_j6216l.rgsk      DM-J6216L-2EC/models/3d/DM-J6216L-2EC 3D Model.STEP
+  dm_j6216p.rgsk      DM-J6216P-2EC/models/3d/DM-J6216P-2EC 3D Model.STEP
+  dm_j6248p.rgsk      DM-J6248P-2EC/models/3d/DM-J6248P-2EC-3D-20261201.stp
+  dm_j8006.rgsk       DM-J8006-2EC/models/3d/DM-J8006-2EC-3D-20261212.stp
+  dm_j8009.rgsk       DM-J8009-2EC/models/3d/DM-J8009-2EC-3D-20261212.stp
+  dm_j8009p.rgsk      DM-J8009P-2EC/models/3d/DM-J8009P-2EC-3D-20261212.stp
+  dm_jh11_101.rgsk    DM-JH11-51_101-2EC/models/3d/DM-JH11-51_101-2EC-2D-20261212.stp
+  dm_jh11_51.rgsk     DM-JH11-51_101-2EC/models/3d/DM-JH11-51_101-2EC-2D-20261212.stp
+  dm_jh14_101.rgsk    DM-JH14-51_101-2EC/models/3d/DM-JH14-51_101-2EC-2D-20261212.stp
+  dm_jh14_51.rgsk     DM-JH14-51_101-2EC/models/3d/DM-JH14-51_101-2EC-2D-20261212.stp
+  dm_jh17_101.rgsk    DM-JH17-51_101-2EC/models/3d/DM-JH17-51_101-2EC-2D-20261212.stp
+  dm_jh17_51.rgsk     DM-JH17-51_101-2EC/models/3d/DM-JH17-51_101-2EC-2D-20261212.stp
+  dm_jh20_101.rgsk    DM-JH20-51_101-2EC/models/3d/DM-JH20-51_101-2EC-3D-20261127.stp
+  dm_jh20_51.rgsk     DM-JH20-51_101-2EC/models/3d/DM-JH20-51_101-2EC-3D-20261127.stp
+
+CubeMars
+
+Copyright: CubeMars
+Source: https://github.com/Darrell-Song/CubeMars, folder "AK Series Robotic Actuator".
+        The repository has no licence text. The drawings in it say that reproduction needs the written
+        permission of CubeMars.
+
+  File              Archive with the STEP file, in the source folder
+  ak10_9.rgsk       AK10-9 V3.0 KV60/ak10-9-v3-0-robotic-actuator-3d-drawing.zip
+  ak40_10.rgsk      AK40-10 V3.0 KV170/ak40-10-v3-0-kv170-3d-drawing.zip
+  ak45_10.rgsk      AK45-10 V3.0 KV75/ak45-10-v3-0-kv75-3d-drawing.zip
+  ak45_36.rgsk      AK45-36 V3.0 KV80/ak45-36-v3-0-kv80-3d-drawing.zip
+  ak60_39.rgsk      AK60-39 V3.0 KV80/ak60-39-v3-0-robotic-actuator-3d-drawing.zip
+  ak60_6.rgsk       AK60-6 V3.0 KV80/ak60-6-v3-0-robotic-actuator-3d-drawing.zip
+  ak70_10.rgsk      AK70-10 KV100/ak70-10-robotic-actuator-3d-drawing.zip
+  ak70_9.rgsk       AK70-9 V3.0 KV60/ak70-9-v3-0-robotic-actuator-3d-drawing.zip
+  ak80_6.rgsk       AK80-6 KV100/ak80-6-robotic-actuator-3d-drawing.zip
+  ak80_64.rgsk      AK80-64 KV80/ak80-64-robotic-actuator-3d-drawing.zip
+  ak80_8.rgsk       AK80-8 KV60/ak80-8-robotic-actuator-3d-drawing.zip
+  ak80_9.rgsk       AK80-9 V3.0 KV100/ak80-9-v3-0-robotic-actuator-3d-drawing.zip
 
 
 Product names

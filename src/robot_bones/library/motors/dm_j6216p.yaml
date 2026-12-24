@@ -1,0 +1,27 @@
+# Damiao DM-J6216P-2EC as two coaxial cylinders (mm) plus properties.
+name: dm_j6216p
+label: Damiao DM-J6216P-2EC
+vendor: Damiao
+geometry:
+  d_body: 67
+  h_body: 62.1
+  d_flange: 42
+  h_flange: 0.5
+properties:
+  mass: 0.74              # kg
+  tau_peak: 48            # N·m
+  tau_rated: 10           # N·m
+  gear_ratio: 16
+  speed_noload: 260       # rpm at 24 V
+  rotor_inertia: 3.43e-05 # kg m^2
+  damping: 0.0667         # N m s/rad
+  frictionloss: 0.2       # N m
+  rotor_mass_frac: 0.1
+catalog:
+  voltage: 24             # V, rated
+  voltage_min: 24
+  voltage_max: 48
+  current_rated: 7.45     # A, phase
+  current_peak: 36        # A, phase
+  poles: 20
+  encoders: 2

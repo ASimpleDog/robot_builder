@@ -123,7 +123,8 @@ th { font-weight: 400; font-size: 12px; color: var(--muted); border-top: 1px sol
 tbody tr:last-child td { border-bottom: 1px solid var(--line); }
 td code { font-size: 12.5px; }
 td:nth-child(n + 3), th:nth-child(n + 3) { text-align: right; font-family: var(--mono); padding-right: 0; padding-left: 10px; }
-.tables { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); }
+.tables { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); }
+.tables table:first-child :is(td, th):nth-child(2) { text-align: right; font-family: var(--mono); }
 .tables table:last-child td:nth-child(2) { white-space: normal; }
 
 .ways { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--ink); }

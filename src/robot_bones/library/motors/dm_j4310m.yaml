@@ -1,0 +1,25 @@
+# Damiao DM-J4310M-2EC as two coaxial cylinders (mm) plus properties.
+name: dm_j4310m
+label: Damiao DM-J4310M-2EC
+vendor: Damiao
+geometry:
+  d_body: 57
+  h_body: 52.2
+  d_flange: 35
+  h_flange: 1
+properties:
+  mass: 0.37              # kg
+  tau_peak: 18            # N·m
+  tau_rated: 5.2          # N·m
+  gear_ratio: 10
+  speed_noload: 232       # rpm at 24 V
+  rotor_inertia: 1.79e-05 # kg m^2
+  damping: 0.025          # N m s/rad
+  frictionloss: 0.075     # N m
+  rotor_mass_frac: 0.1
+catalog:
+  voltage: 24             # V, rated
+  current_rated: 8.49     # A, phase
+  current_peak: 32        # A, phase
+  poles: 28
+  encoders: 2

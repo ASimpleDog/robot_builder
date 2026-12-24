@@ -1,0 +1,28 @@
+# CubeMars AK60-39 V3.0 KV80 as three coaxial cylinders (mm) plus properties.
+name: ak60_39
+label: CubeMars AK60-39 V3.0 KV80
+vendor: CubeMars
+geometry:
+  d_body: 79
+  h_body: 42.5
+  d_back: 57
+  h_back: 18.5
+  d_flange: 56
+  h_flange: 6
+properties:
+  mass: 0.75              # kg
+  tau_peak: 72            # N·m
+  tau_rated: 24           # N·m
+  gear_ratio: 39
+  speed_noload: 98        # rpm at 48 V
+  rotor_inertia: 3.05e-05 # kg m^2
+  damping: 0.1            # N m s/rad
+  frictionloss: 0.3       # N m
+  rotor_mass_frac: 0.1
+catalog:
+  voltage: 48             # V, rated
+  kt: 0.12                # N·m/A
+  current_rated: 4.5      # A
+  current_peak: 17        # A
+  poles: 28
+  encoders: 2

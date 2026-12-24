@@ -1,0 +1,29 @@
+# Damiao DM-J6248P-2EC as three coaxial cylinders (mm) plus properties.
+name: dm_j6248p
+label: Damiao DM-J6248P-2EC
+vendor: Damiao
+geometry:
+  d_body: 76
+  h_body: 50.75
+  d_back: 57
+  h_back: 10
+  d_flange: 38.5
+  h_flange: 1.75
+properties:
+  mass: 0.66              # kg
+  tau_peak: 97            # N·m
+  tau_rated: 30           # N·m
+  gear_ratio: 48
+  speed_noload: 60        # rpm at 24 V
+  rotor_inertia: 5.67e-05 # kg m^2
+  damping: 0.135          # N m s/rad
+  frictionloss: 0.404     # N m
+  rotor_mass_frac: 0.1
+catalog:
+  voltage: 24             # V, rated
+  voltage_min: 24
+  voltage_max: 48
+  current_rated: 11.3     # A, phase
+  current_peak: 38.7      # A, phase
+  poles: 28
+  encoders: 2

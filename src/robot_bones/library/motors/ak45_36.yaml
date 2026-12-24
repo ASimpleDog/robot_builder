@@ -1,0 +1,26 @@
+# CubeMars AK45-36 V3.0 KV80 as two coaxial cylinders (mm) plus properties.
+name: ak45_36
+label: CubeMars AK45-36 V3.0 KV80
+vendor: CubeMars
+geometry:
+  d_body: 55
+  h_body: 53.5
+  d_flange: 37
+  h_flange: 1
+properties:
+  mass: 0.349             # kg
+  tau_peak: 24            # N·m
+  tau_rated: 8            # N·m
+  gear_ratio: 36
+  speed_noload: 52        # rpm at 24 V
+  rotor_inertia: 1.82e-05 # kg m^2
+  damping: 0.0333         # N m s/rad
+  frictionloss: 0.1       # N m
+  rotor_mass_frac: 0.1
+catalog:
+  voltage: 24             # V, rated
+  kt: 0.11                # N·m/A
+  current_rated: 2        # A
+  current_peak: 6.5       # A
+  poles: 28
+  encoders: 2

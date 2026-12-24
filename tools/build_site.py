@@ -106,13 +106,20 @@ def _num(v: float, digits: int = 3) -> str:
 
 
 def motor_rows(motors_href: str) -> str:
-    """The rows of the motor table. Each name leads to that motor on the motor page."""
-    rows = []
+    """The rows of the motor table, one for each maker: the number of its motors and the range of their peak
+    torque and mass."""
+    makers: dict[str, list] = {}
     for m in find_motors(sort="tau_peak"):
-        p, g = m.properties, m.geometry
+        makers.setdefault(m.vendor, []).append(m.properties)
+
+    def span(values: list[float]) -> str:
+        return _num(min(values)) if min(values) == max(values) else f"{_num(min(values))} – {_num(max(values))}"
+
+    rows = []
+    for maker, motors in sorted(makers.items(), key=lambda item: -len(item[1])):
         rows.append(
-            f'<tr><td><a href="{motors_href}#{m.name}"><code>{m.name}</code></a></td><td>{html.escape(m.label)}</td>'
-            f"<td>{_num(p['tau_peak'])}</td><td>{_num(p['mass'])}</td><td>{_num(g['d_body'])}</td></tr>"
+            f'<tr><td><a href="{motors_href}">{html.escape(maker)}</a></td><td>{len(motors)}</td>'
+            f"<td>{span([p['tau_peak'] for p in motors])}</td><td>{span([p['mass'] for p in motors])}</td></tr>"
         )
     return "\n".join(rows)
 
@@ -186,7 +193,7 @@ def write_home(out: Path, data: dict, texts: dict | None = None) -> None:
             motor_rows_html=motor_rows(f"{root}builder/motors.html?lang={language}"),
             robot_rows_html=robot_rows(language),
             find_output=subprocess.run(
-                [sys.executable, "-m", "robot_bones", "motors", "tau_peak>=20", "mass<1"],
+                [sys.executable, "-m", "robot_bones", "motors", "tau_peak>=40", "mass<0.5"],
                 capture_output=True,
                 text=True,
                 check=True,

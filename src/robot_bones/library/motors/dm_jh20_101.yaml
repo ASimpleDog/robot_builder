@@ -1,0 +1,25 @@
+# Damiao DM-JH20-101-2EC as two coaxial cylinders (mm) plus properties.
+name: dm_jh20_101
+label: Damiao DM-JH20-101-2EC
+vendor: Damiao
+geometry:
+  d_body: 90
+  h_body: 61
+  d_flange: 74
+  h_flange: 12
+properties:
+  mass: 1.434             # kg
+  tau_peak: 102           # N·m
+  tau_rated: 50           # N·m
+  gear_ratio: 101
+  speed_noload: 30        # rpm at 48 V
+  rotor_inertia: 1.12e-04 # kg m^2
+  damping: 0.142          # N m s/rad
+  frictionloss: 0.425     # N m
+  rotor_mass_frac: 0.1
+catalog:
+  voltage: 48             # V, rated
+  current_rated: 5.2      # A, phase
+  current_peak: 10.05     # A, phase
+  poles: 20
+  encoders: 2

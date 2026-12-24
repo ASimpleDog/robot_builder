@@ -1,0 +1,25 @@
+# Damiao DM-J3507-2EC as two coaxial cylinders (mm) plus properties.
+name: dm_j3507
+label: Damiao DM-J3507-2EC
+vendor: Damiao
+geometry:
+  d_body: 46
+  h_body: 36.9
+  d_flange: 30
+  h_flange: 1
+properties:
+  mass: 0.15              # kg
+  tau_peak: 3             # N·m
+  tau_rated: 0.8          # N·m
+  gear_ratio: 7
+  speed_noload: 460       # rpm at 24 V
+  rotor_inertia: 7.61e-06 # kg m^2
+  damping: 0.00417        # N m s/rad
+  frictionloss: 0.0125    # N m
+  rotor_mass_frac: 0.1
+catalog:
+  voltage: 24             # V, rated
+  current_rated: 3        # A, phase
+  current_peak: 8.3       # A, phase
+  poles: 28
+  encoders: 2

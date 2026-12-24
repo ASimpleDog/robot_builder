@@ -1,4 +1,4 @@
-"""The library of motors and robots: the RobStride files, finding by conditions, and using a library motor."""
+"""The library of motors and robots: the motor files, finding by conditions, and using a library motor."""
 
 import json
 
@@ -12,33 +12,72 @@ from robot_bones.cli import main
 from robot_bones.motors import GEOM_KEYS
 
 ROBSTRIDE = ["edulite05", "rs00", "rs01", "rs02", "rs02_ip67", "rs03", "rs04", "rs05", "rs06", "rs10p"]
+DAMIAO = [
+    *("dm_j3507", "dm_j4310", "dm_j4310m", "dm_j4310p", "dm_j4340", "dm_j4340p", "dm_j6006", "dm_j6216l"),
+    *("dm_j6216p", "dm_j6248p", "dm_j8006", "dm_j8009", "dm_j8009p", "dm_j10010", "dm_j10010l", "dm_j10422p"),
+    *(
+        "dm_jh11_51",
+        "dm_jh11_101",
+        "dm_jh14_51",
+        "dm_jh14_101",
+        "dm_jh17_51",
+        "dm_jh17_101",
+        "dm_jh20_51",
+        "dm_jh20_101",
+    ),
+]
+CUBEMARS = [
+    *("ak10_9", "ak40_10", "ak45_10", "ak45_36", "ak60_39", "ak60_6", "ak70_10", "ak70_9", "ak80_6", "ak80_64"),
+    *("ak80_8", "ak80_9"),
+]
+MAKERS = {"RobStride": ROBSTRIDE, "Damiao": DAMIAO, "CubeMars": CUBEMARS, "Unitree": ["go_m8010_6"]}
 
 
-def test_the_robstride_series_is_in_the_library():
-    assert list_motors() == ROBSTRIDE
+def test_the_motors_of_four_makers_are_in_the_library():
+    assert list_motors() == sorted(name for names in MAKERS.values() for name in names)
+    for vendor, names in MAKERS.items():
+        for name in names:
+            motor = load_motor(name)
+            assert motor.file == name and motor.vendor == vendor and motor.label.startswith(vendor)
+            assert all(motor.geometry[k] > 0 for k in GEOM_KEYS if "back" not in k)  # a housing can be one cylinder
+            assert (motor.geometry["h_back"] > 0) == (motor.geometry["d_back"] > 0)
+            assert motor.properties["tau_peak"] > motor.properties["tau_rated"] > 0
+            assert {"voltage", "current_peak"} <= set(motor.catalog)
+            assert 15 < motor_value(motor, "torque_density") < 150
     for name in ROBSTRIDE:
-        motor = load_motor(name)
-        assert motor.file == name and motor.vendor == "RobStride" and motor.label.startswith("RobStride")
-        assert all(motor.geometry[k] > 0 for k in GEOM_KEYS if "back" not in k)  # a housing can be one cylinder
-        assert motor.properties["tau_peak"] > motor.properties["tau_rated"] > 0
-        assert {"voltage", "poles", "encoders", "current_peak"} <= set(motor.catalog)
-        assert 15 < motor_value(motor, "torque_density") < 100
+        assert {"poles", "encoders"} <= set(load_motor(name).catalog)
     table = {m.file: (m.properties["tau_peak"], m.properties["mass"], m.geometry["d_body"]) for m in find_motors()}
     assert table["rs00"] == (14, 0.31, 57) and table["rs03"] == (60, 0.88, 106) and table["rs04"] == (120, 1.42, 120)
     assert table["rs05"] == (5.5, 0.191, 46) and table["rs06"] == (36, 0.621, 88) and table["rs10p"] == (42, 0.46, 57)
+    assert table["dm_j4310"] == (12.5, 0.306, 57) and table["dm_j8009"] == (40, 0.896, 98)
+    assert table["dm_j10422p"] == (400, 2.7, 110) and table["dm_jh14_101"] == (28, 0.775, 70)
+    assert table["ak80_9"] == (22, 0.49, 98) and table["ak60_6"] == (9, 0.38, 79)
+    assert table["go_m8010_6"] == (23.7, 0.53, 96.5)
+    # the two ratios of a harmonic motor are two files with one housing
+    low, high = load_motor("dm_jh17_51"), load_motor("dm_jh17_101")
+    assert low.geometry == high.geometry and (low.properties["gear_ratio"], high.properties["gear_ratio"]) == (51, 101)
+    # a rotor inertia that the maker states is in the file as stated
+    assert load_motor("ak80_6").properties["rotor_inertia"] == pytest.approx(607e-7)
+    assert load_motor("go_m8010_6").armature == pytest.approx(1.12e-4 * 6.33**2)
 
 
 def test_find_motors_by_conditions():
     names = lambda motors: [m.file for m in motors]  # noqa: E731
-    assert names(find_motors())[0] == "rs05" and names(find_motors(sort="-tau_peak"))[0] == "rs04"
-    assert names(find_motors("tau_peak >= 20", "mass < 1")) == ["rs06", "rs10p", "rs03"]
-    assert names(find_motors(tau_peak=(20, None), mass=(None, 1))) == ["rs06", "rs10p", "rs03"]
-    assert names(find_motors("tau_peak>36")) == ["rs10p", "rs03", "rs04"]
-    assert names(find_motors("vendor = robstride")) == names(find_motors())
+    robstride = "vendor = RobStride"
+    assert names(find_motors())[0] == "dm_j3507" and names(find_motors(sort="-tau_peak"))[0] == "dm_j10422p"
+    assert names(find_motors(robstride))[0] == "rs05" and names(find_motors(robstride, sort="-tau_peak"))[0] == "rs04"
+    assert names(find_motors("tau_peak >= 20", "mass < 1", robstride)) == ["rs06", "rs10p", "rs03"]
+    assert names(find_motors(tau_peak=(20, None), mass=(None, 1), vendor="RobStride")) == ["rs06", "rs10p", "rs03"]
+    assert names(find_motors("tau_peak>36", robstride)) == ["rs10p", "rs03", "rs04"]
+    for vendor, files in MAKERS.items():
+        assert sorted(names(find_motors(f"vendor = {vendor.lower()}"))) == sorted(files)
     assert names(find_motors(protection="IP67")) == ["rs02_ip67"]
-    assert names(find_motors("poles = 42", sort="mass")) == ["rs03", "rs04"]
+    assert names(find_motors("poles = 42", robstride, sort="mass")) == ["rs03", "rs04"]
     assert names(find_motors(gear_ratio=9, diameter=lambda d: d < 50)) == ["edulite05"]
-    assert names(find_motors("tau_peak >= 20", sort="-torque_density"))[0] == "rs10p"
+    assert names(find_motors("tau_peak >= 20", robstride, sort="-torque_density"))[0] == "rs10p"
+    assert names(find_motors("gear_ratio >= 50", "mass < 0.5")) == ["dm_jh11_51", "dm_jh11_101"]
+    assert names(find_motors("tau_peak >= 100", "mass < 1")) == ["ak80_64"]
+    assert names(find_motors("voltage_max <= 30", "tau_peak > 20")) == ["go_m8010_6"]
     assert find_motors("tau_peak > 1000") == []
     with pytest.raises(SpecError, match="unknown motor value torque"):
         find_motors("torque > 3")
@@ -70,9 +109,10 @@ def test_the_motor_page_knows_which_robots_use_a_motor():
 
     assert motor_users() == {"rs06": ["asimpledog", "motor_demo"], "rs10p": ["go2"]}
     page = motors_payload()
-    assert len(page["motors"]) == 10 and page["used_by"]["rs06"] == ["asimpledog", "motor_demo"]
+    assert len(page["motors"]) == 47 and page["used_by"]["rs06"] == ["asimpledog", "motor_demo"]
     assert page["used_by"]["rs10p"] == ["go2"]
-    assert [m["name"] for m in motors_payload("tau_peak>=60")["motors"]] == ["rs03", "rs04"]
+    assert [m["name"] for m in motors_payload("tau_peak>=60", "vendor=RobStride")["motors"]] == ["rs03", "rs04"]
+    assert [m["name"] for m in motors_payload("tau_peak>=150")["motors"]] == ["dm_j10010", "dm_j10422p"]
 
 
 def test_a_design_can_use_another_library_motor():
@@ -103,7 +143,7 @@ def test_a_design_can_use_another_library_motor():
 
 
 def test_the_motors_command(capsys):
-    assert main(["motors", "tau_peak>=20", "mass<1", "--sort=-torque_density"]) == 0
+    assert main(["motors", "tau_peak>=20", "mass<1", "vendor=RobStride", "--sort=-torque_density"]) == 0
     lines = capsys.readouterr().out.strip().splitlines()
     assert lines[0].split()[0] == "name" and [ln.split()[0] for ln in lines[1:]] == ["rs10p", "rs03", "rs06"]
     assert main(["motors", "protection=IP67", "--json"]) == 0

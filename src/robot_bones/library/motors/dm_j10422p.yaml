@@ -1,0 +1,25 @@
+# Damiao DM-J10422P-2EC as two coaxial cylinders (mm) plus properties.
+name: dm_j10422p
+label: Damiao DM-J10422P-2EC
+vendor: Damiao
+geometry:
+  d_body: 110
+  h_body: 87.9
+  d_flange: 77
+  h_flange: 1
+properties:
+  mass: 2.7               # kg
+  tau_peak: 400           # N·m
+  tau_rated: 100          # N·m
+  gear_ratio: 22
+  speed_noload: 120       # rpm at 48 V
+  rotor_inertia: 2.49e-04 # kg m^2
+  damping: 0.556          # N m s/rad
+  frictionloss: 1.67      # N m
+  rotor_mass_frac: 0.1
+catalog:
+  voltage: 48             # V, rated
+  current_rated: 44.5     # A, phase
+  current_peak: 165       # A, phase
+  poles: 32
+  encoders: 2

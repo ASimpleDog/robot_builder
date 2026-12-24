@@ -1,0 +1,28 @@
+# CubeMars AK80-6 KV100 as three coaxial cylinders (mm) plus properties.
+name: ak80_6
+label: CubeMars AK80-6 KV100
+vendor: CubeMars
+geometry:
+  d_body: 98
+  h_body: 24.6
+  d_back: 71
+  h_back: 10.9
+  d_flange: 48
+  h_flange: 3
+properties:
+  mass: 0.485             # kg
+  tau_peak: 12            # N·m
+  tau_rated: 6            # N·m
+  gear_ratio: 6
+  speed_noload: 800       # rpm at 48 V
+  rotor_inertia: 6.07e-05 # kg m^2
+  damping: 0.0167         # N m s/rad
+  frictionloss: 0.05      # N m
+  rotor_mass_frac: 0.1
+catalog:
+  voltage: 48             # V, rated
+  kt: 0.105               # N·m/A
+  current_rated: 9.7      # A
+  current_peak: 20        # A
+  poles: 42
+  encoders: 1

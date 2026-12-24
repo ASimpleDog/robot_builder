@@ -63,7 +63,20 @@ To use other gains, give `kp` and `kd` on the joint in the robot file.
 
 ## The motor library
 
-The package comes with the RobStride series. `bones motors` prints the list:
+The package comes with 47 motors of four makers:
+
+| Maker | Motors | Peak torque, N·m | Mass, kg |
+| --- | --- | --- | --- |
+| RobStride | 10 | 5.5 to 120 | 0.191 to 1.42 |
+| Damiao | 24 | 3 to 400 | 0.15 to 2.7 |
+| CubeMars | 12 | 4.1 to 120 | 0.19 to 0.94 |
+| Unitree | 1 | 23.7 | 0.53 |
+
+`bones motors` prints all of them. A condition on `vendor` gives the motors of one maker:
+
+```bash
+bones motors vendor=RobStride
+```
 
 ```text
 name         peak N·m  rated   rpm  ratio     kg   D mm   L mm  label
@@ -88,17 +101,26 @@ The model does not use the `catalog` values. They are there for the search.
 
 ## The maker's model
 
-Each of the ten motors also has a mesh of the maker's model in `library/motor_skins/`, made from the STEP files in
-[RobStride/Product_Information](https://github.com/RobStride/Product_Information). The mesh is in the motor frame and
-lies inside the cylinders. The [motor library](#motor-library) page draws the two together.
+The motors of RobStride, Damiao and CubeMars also have a mesh of the maker's model in `library/motor_skins/`,
+made from the STEP files that the maker publishes. The mesh is in the motor frame: the mounting face at `z = 0`,
+the output towards `+z` and the cable outlet towards `+x`.
+The [motor library](#motor-library) page draws the mesh and the cylinders together.
 
-This makes the meshes again:
+| Maker | STEP files |
+| --- | --- |
+| RobStride | [RobStride/Product_Information](https://github.com/RobStride/Product_Information) |
+| Damiao | [dmBots](https://github.com/dmBots), one repository for each motor |
+| CubeMars | [Darrell-Song/CubeMars](https://github.com/Darrell-Song/CubeMars) |
+
+This makes the meshes of one maker again:
 
 ```bash
 git clone https://github.com/RobStride/Product_Information
-uv run --isolated --with cadquery-ocp python tools/import_motor_skins.py Product_Information --measure
+uv run --isolated --with cadquery-ocp python tools/import_motor_skins.py robstride Product_Information --measure
 ```
 
+The first argument is `robstride`, `damiao` or `cubemars`. The second is the folder with the files of that maker.
+For Damiao it holds the clones of the motor repositories.
 `--measure` prints the outline of each model beside the dimensions of its motor file.
 For a motor of your own, `robot_bones.skins.write_motor_pack` writes the mesh to `$BONES_HOME/motor_skins/<name>.rgsk`.
 
@@ -107,14 +129,16 @@ For a motor of your own, `robot_bones.skins.write_motor_pack` writes the mesh to
 Give conditions to the command. A motor must meet all of them:
 
 ```bash
-bones motors "tau_peak>=20" "mass<1" --sort=-torque_density
+bones motors "tau_peak>=20" "mass<0.5" --sort=-torque_density
 ```
 
 ```text
 name         peak N·m  rated   rpm  ratio     kg   D mm   L mm  label
+dm_j4340           40     12    56     40  0.362   57.0   53.3  Damiao DM-J4340-2EC
+dm_j4340p          40     12    56     40  0.381   57.0   56.5  Damiao DM-J4340P-2EC
 rs10p              42     14   125     25  0.460   57.0   60.6  RobStride 10P
-rs03               60     20   200      9  0.880  106.0   56.6  RobStride RS03
-rs06               36     11   480      9  0.621   88.0   50.5  RobStride RS06
+ak45_36            24      8    52     36  0.349   55.0   54.5  CubeMars AK45-36 V3.0 KV80
+ak80_9             22      9   570      9  0.490   98.0   38.5  CubeMars AK80-9 V3.0 KV100
 ```
 
 A condition is `<name> <operator> <value>`. The operators are `>=`, `<=`, `>`, `<` and `=`.
@@ -135,7 +159,7 @@ The same search in Python:
 ```python
 from robot_bones import find_motors
 
-for motor in find_motors("tau_peak >= 20", "mass < 1", sort="-torque_density"):
+for motor in find_motors("tau_peak >= 20", "mass < 0.5", sort="-torque_density"):
     print(motor.file, motor.properties["tau_peak"], motor.properties["mass"])
 
 light = find_motors(tau_peak=(10, None), vendor="RobStride", sort="mass")

@@ -1,0 +1,27 @@
+# Damiao DM-JH14-101-2EC as two coaxial cylinders (mm) plus properties.
+name: dm_jh14_101
+label: Damiao DM-JH14-101-2EC
+vendor: Damiao
+geometry:
+  d_body: 70
+  h_body: 59.4
+  d_flange: 52
+  h_flange: 10.6
+properties:
+  mass: 0.775             # kg
+  tau_peak: 28            # N·m
+  tau_rated: 7.8          # N·m
+  gear_ratio: 101
+  speed_noload: 30        # rpm at 24 V
+  rotor_inertia: 4.08e-05 # kg m^2
+  damping: 0.0389         # N m s/rad
+  frictionloss: 0.117     # N m
+  rotor_mass_frac: 0.1
+catalog:
+  voltage: 24             # V, rated
+  voltage_min: 24
+  voltage_max: 48
+  current_rated: 4.12     # A, phase
+  current_peak: 10.97     # A, phase
+  poles: 20
+  encoders: 2

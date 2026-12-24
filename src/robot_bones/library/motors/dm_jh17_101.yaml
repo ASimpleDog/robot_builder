@@ -1,0 +1,29 @@
+# Damiao DM-JH17-101-2EC as three coaxial cylinders (mm) plus properties.
+name: dm_jh17_101
+label: Damiao DM-JH17-101-2EC
+vendor: Damiao
+geometry:
+  d_body: 80
+  h_body: 40.4
+  d_back: 70
+  h_back: 18.6
+  d_flange: 62
+  h_flange: 11
+properties:
+  mass: 0.985             # kg
+  tau_peak: 54            # N·m
+  tau_rated: 24           # N·m
+  gear_ratio: 101
+  speed_noload: 30        # rpm at 24 V
+  rotor_inertia: 6.96e-05 # kg m^2
+  damping: 0.075          # N m s/rad
+  frictionloss: 0.225     # N m
+  rotor_mass_frac: 0.1
+catalog:
+  voltage: 24             # V, rated
+  voltage_min: 24
+  voltage_max: 48
+  current_rated: 6.31     # A, phase
+  current_peak: 16.85     # A, phase
+  poles: 20
+  encoders: 2

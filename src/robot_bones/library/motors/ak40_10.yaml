@@ -1,0 +1,26 @@
+# CubeMars AK40-10 V3.0 KV170 as two coaxial cylinders (mm) plus properties.
+name: ak40_10
+label: CubeMars AK40-10 V3.0 KV170
+vendor: CubeMars
+geometry:
+  d_body: 53
+  h_body: 39.2
+  d_flange: 37
+  h_flange: 1
+properties:
+  mass: 0.19              # kg
+  tau_peak: 4.1           # N·m
+  tau_rated: 1.3          # N·m
+  gear_ratio: 10
+  speed_noload: 435       # rpm at 24 V
+  rotor_inertia: 9.73e-06 # kg m^2
+  damping: 0.00569        # N m s/rad
+  frictionloss: 0.0171    # N m
+  rotor_mass_frac: 0.1
+catalog:
+  voltage: 24             # V, rated
+  kt: 0.056               # N·m/A
+  current_rated: 2.7      # A
+  current_peak: 7.3       # A
+  poles: 28
+  encoders: 2

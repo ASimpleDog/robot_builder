@@ -1,0 +1,28 @@
+# CubeMars AK80-8 KV60 as three coaxial cylinders (mm) plus properties.
+name: ak80_8
+label: CubeMars AK80-8 KV60
+vendor: CubeMars
+geometry:
+  d_body: 98
+  h_body: 29.8
+  d_back: 71
+  h_back: 11.1
+  d_flange: 61
+  h_flange: 3
+properties:
+  mass: 0.575             # kg
+  tau_peak: 25            # N·m
+  tau_rated: 10           # N·m
+  gear_ratio: 8
+  speed_noload: 360       # rpm at 48 V
+  rotor_inertia: 1.23e-04 # kg m^2
+  damping: 0.0347         # N m s/rad
+  frictionloss: 0.104     # N m
+  rotor_mass_frac: 0.1
+catalog:
+  voltage: 48             # V, rated
+  kt: 0.199               # N·m/A
+  current_rated: 6.9      # A
+  current_peak: 21        # A
+  poles: 42
+  encoders: 2

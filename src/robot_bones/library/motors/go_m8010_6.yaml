@@ -1,0 +1,28 @@
+# Unitree GO-M8010-6 as three coaxial cylinders (mm) plus properties.
+name: go_m8010_6
+label: Unitree GO-M8010-6
+vendor: Unitree
+geometry:
+  d_body: 96.5
+  h_body: 37.3
+  d_back: 74
+  h_back: 3.7
+  d_flange: 54
+  h_flange: 1.3
+properties:
+  mass: 0.53              # kg
+  tau_peak: 23.7          # N·m
+  tau_rated: 7.9          # N·m, a third of the peak
+  gear_ratio: 6.33
+  speed_noload: 286       # rpm at 24 V (30 rad/s)
+  rotor_inertia: 1.12e-04 # kg m^2
+  damping: 0.0329         # N m s/rad
+  frictionloss: 0.0987    # N m
+  rotor_mass_frac: 0.1
+catalog:
+  voltage: 24             # V, rated
+  voltage_min: 12
+  voltage_max: 30
+  kt: 0.63895             # N·m/A
+  current_peak: 40        # A
+  encoders: 1

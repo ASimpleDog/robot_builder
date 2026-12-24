@@ -1,0 +1,27 @@
+# Damiao DM-JH14-51-2EC as two coaxial cylinders (mm) plus properties.
+name: dm_jh14_51
+label: Damiao DM-JH14-51-2EC
+vendor: Damiao
+geometry:
+  d_body: 70
+  h_body: 59.4
+  d_flange: 52
+  h_flange: 10.6
+properties:
+  mass: 0.775             # kg
+  tau_peak: 18            # N·m
+  tau_rated: 5.4          # N·m
+  gear_ratio: 51
+  speed_noload: 60        # rpm at 24 V
+  rotor_inertia: 4.08e-05 # kg m^2
+  damping: 0.025          # N m s/rad
+  frictionloss: 0.075     # N m
+  rotor_mass_frac: 0.1
+catalog:
+  voltage: 24             # V, rated
+  voltage_min: 24
+  voltage_max: 48
+  current_rated: 4.89     # A, phase
+  current_peak: 13.7      # A, phase
+  poles: 20
+  encoders: 2

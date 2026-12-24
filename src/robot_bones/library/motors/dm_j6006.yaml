@@ -1,0 +1,29 @@
+# Damiao DM-J6006-2EC as three coaxial cylinders (mm) plus properties.
+name: dm_j6006
+label: Damiao DM-J6006-2EC
+vendor: Damiao
+geometry:
+  d_body: 76
+  h_body: 24.4
+  d_back: 57
+  h_back: 10.6
+  d_flange: 41
+  h_flange: 1.5
+properties:
+  mass: 0.335             # kg
+  tau_peak: 12            # N·m
+  tau_rated: 4            # N·m
+  gear_ratio: 6
+  speed_noload: 240       # rpm at 24 V
+  rotor_inertia: 5.67e-05 # kg m^2
+  damping: 0.0167         # N m s/rad
+  frictionloss: 0.05      # N m
+  rotor_mass_frac: 0.1
+catalog:
+  voltage: 24             # V, rated
+  voltage_min: 24
+  voltage_max: 48
+  current_rated: 4        # A, phase
+  current_peak: 13        # A, phase
+  poles: 28
+  encoders: 2

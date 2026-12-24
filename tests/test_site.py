@@ -88,10 +88,12 @@ def test_pages_render_in_both_languages(tool, hero, tmp_path):
     assert 'href="docs/en/index.html"' in en and 'href="../docs/zh/index.html"' in zh
     links_to_chinese = r'<a [^>]*lang="zh-CN"[^>]*>.*?</a>'
     assert not re.search(r"[\u4e00-\u9fff]", re.sub(links_to_chinese, "", en)), "Chinese on the English page"
-    # the table lists every motor and robot of the library, and the search output is the real one
-    assert en.count('<td><a href="builder/motors.html?lang=en#rs') >= 9 and "<code>asimpledog</code>" in en
+    # the tables list every maker of motors and every robot of the library, and the search output is the real one
+    for maker, motors in (("Damiao", 24), ("CubeMars", 12), ("RobStride", 10), ("Unitree", 1)):
+        assert f'<td><a href="builder/motors.html?lang=en">{maker}</a></td><td>{motors}</td>' in en
+    assert "<code>asimpledog</code>" in en
     assert 'href="builder/motors.html?lang=en">Motors</a>' in en and "../builder/motors.html?lang=zh" in zh
-    assert re.search(r"rs06\s+36\s+11\s+480", en)
+    assert re.search(r"rs10p\s+42\s+14\s+125", en)
     assert (tmp_path / "home.css").is_file() and (tmp_path / "home.js").is_file()
     for picture in re.findall(r'src="(img/[^"]+)"', en):
         assert (tmp_path / picture).is_file(), picture

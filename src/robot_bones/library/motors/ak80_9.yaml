@@ -1,0 +1,28 @@
+# CubeMars AK80-9 V3.0 KV100 as three coaxial cylinders (mm) plus properties.
+name: ak80_9
+label: CubeMars AK80-9 V3.0 KV100
+vendor: CubeMars
+geometry:
+  d_body: 98
+  h_body: 24.55
+  d_back: 71
+  h_back: 10.95
+  d_flange: 48
+  h_flange: 3
+properties:
+  mass: 0.49              # kg
+  tau_peak: 22            # N·m
+  tau_rated: 9            # N·m
+  gear_ratio: 9
+  speed_noload: 570       # rpm at 48 V
+  rotor_inertia: 1.12e-04 # kg m^2
+  damping: 0.0306         # N m s/rad
+  frictionloss: 0.0917    # N m
+  rotor_mass_frac: 0.1
+catalog:
+  voltage: 48             # V, rated
+  kt: 0.095               # N·m/A
+  current_rated: 12       # A
+  current_peak: 28        # A
+  poles: 42
+  encoders: 1

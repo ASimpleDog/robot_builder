@@ -1,0 +1,27 @@
+# Damiao DM-J10010-2EC as three coaxial cylinders (mm) plus properties.
+name: dm_j10010
+label: Damiao DM-J10010-2EC
+vendor: Damiao
+geometry:
+  d_body: 112
+  h_body: 50
+  d_back: 80.5
+  h_back: 10
+  d_flange: 50
+  h_flange: 2
+properties:
+  mass: 1.485             # kg
+  tau_peak: 150           # N·m
+  tau_rated: 40           # N·m
+  gear_ratio: 10
+  speed_noload: 150       # rpm at 48 V
+  rotor_inertia: 2.67e-04 # kg m^2
+  damping: 0.208          # N m s/rad
+  frictionloss: 0.625     # N m
+  rotor_mass_frac: 0.1
+catalog:
+  voltage: 48             # V, rated
+  current_rated: 20       # A, phase
+  current_peak: 70        # A, phase
+  poles: 42
+  encoders: 2

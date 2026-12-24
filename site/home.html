@@ -98,7 +98,7 @@ write_designs(batch, <span class="s">"batch"</span>)</code></pre>
     <div class="two tables">
       <table>
         <caption>{{motors_caption}}</caption>
-        <thead><tr><th>{{th_name}}</th><th>{{th_model}}</th><th>{{th_tau}}</th><th>kg</th><th>Ø mm</th></tr></thead>
+        <thead><tr><th>{{th_maker}}</th><th>{{th_models}}</th><th>{{th_tau}}</th><th>kg</th></tr></thead>
         <tbody>
 {{motor_rows_html}}
         </tbody>
@@ -112,7 +112,7 @@ write_designs(batch, <span class="s">"batch"</span>)</code></pre>
       </table>
     </div>
     <p class="say">{{find_p}}</p>
-<pre><code>$ bones motors "tau_peak>=20" "mass&lt;1"
+<pre><code>$ bones motors "tau_peak>=40" "mass&lt;0.5"
 {{find_output}}</code></pre>
   </div>
 </section>

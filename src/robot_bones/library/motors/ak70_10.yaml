@@ -1,0 +1,30 @@
+# CubeMars AK70-10 KV100 as three coaxial cylinders (mm) plus properties.
+name: ak70_10
+label: CubeMars AK70-10 KV100
+vendor: CubeMars
+geometry:
+  d_body: 89
+  h_body: 33.1
+  d_back: 71
+  h_back: 11.15
+  d_flange: 77
+  h_flange: 6
+properties:
+  mass: 0.621             # kg
+  tau_peak: 24.8          # N·m
+  tau_rated: 8.3          # N·m
+  gear_ratio: 10
+  speed_noload: 480       # rpm at 48 V
+  rotor_inertia: 7.53e-05 # kg m^2
+  damping: 0.0344         # N m s/rad
+  frictionloss: 0.103     # N m
+  rotor_mass_frac: 0.1
+catalog:
+  voltage: 48             # V, rated
+  voltage_min: 24
+  voltage_max: 48
+  kt: 0.123               # N·m/A
+  current_rated: 7.2      # A
+  current_peak: 23.2      # A
+  poles: 42
+  encoders: 1
