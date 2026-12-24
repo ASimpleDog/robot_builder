@@ -188,6 +188,110 @@ def test_asimpledog_matches_reference_model():
                 assert j.range[0] <= j.init <= j.range[1], (preset, j.name)
 
 
+def feet_mm(robot):
+    """Centre of each foot ball in the trunk frame, mm, in the home pose."""
+    b = build(robot, scene=False)
+    d = mujoco.MjData(b.model)
+    d.qpos[:] = b.home_qpos()
+    mujoco.mj_forward(b.model, d)
+    trunk = d.body("trunk").xpos
+    return {leg: (d.geom(f"{leg}_shank_foot").xpos - trunk) * 1000 for leg in ("FL", "FR", "RL", "RR")}, b, d
+
+
+def test_hip_rotation_at_zero_is_the_robot_as_it_was():
+    r = resolve(load_spec("asimpledog"))
+    init = {j.name: j.init for j in r.joints()}
+    assert [init[f"{leg}_hr"] for leg in ("FL", "FR", "RL", "RR")] == [0, 0, 0, 0]
+    assert (init["FL_hfe"], init["FL_haa"], init["FL_kfe"]) == (53.53, -0.39, -84.35)
+    assert (init["RR_hfe"], init["RR_haa"], init["RR_kfe"]) == (-53.53, -0.39, 84.35)
+    assert build(r).info["ndof"] == 16
+
+
+@pytest.mark.parametrize("angle", [30, 90, -30])
+def test_hip_rotation_turns_the_legs_and_leaves_the_feet(angle):
+    """The twist angle: +angle on the left HR joints, -angle on the right. The feet stay, the knees turn."""
+    spec = load_spec("asimpledog")
+    before, _, d0 = feet_mm(resolve(spec))
+    r = resolve(spec, overrides={"hip_rotation": angle})
+    init = {j.name: j.init for j in r.joints()}
+    assert [init[f"{leg}_hr"] for leg in ("FL", "FR", "RL", "RR")] == [angle, -angle, angle, -angle]
+    after, b, d = feet_mm(r)
+    for leg in before:
+        assert np.allclose(after[leg], before[leg], atol=1e-4), leg
+    assert b.info["ndof"] == 16 and b.base_height == pytest.approx(build(resolve(spec)).base_height, abs=1e-6)
+    for j in r.joints():
+        assert j.range is None or j.range[0] <= j.init <= j.range[1], j.name
+    knee, knee0 = d.body("FL_shank").xpos[1], d0.body("FL_shank").xpos[1]
+    assert (knee - knee0) * angle > 0  # a positive angle turns the knees outward
+    assert d.body("FR_shank").xpos[1] == pytest.approx(-knee, abs=1e-6)  # left and right mirror each other
+    assert d.body("RL_shank").xpos[1] == pytest.approx(knee, abs=1e-6)
+
+
+def test_hip_rotation_stops_at_a_joint_limit():
+    """Knees turned inward by 90 degrees would need the HAA at -49 degrees. It stays at its limit of -40, and the
+    robot still stands level, with each foot near its place."""
+    spec = load_spec("asimpledog")
+    before, _, _ = feet_mm(resolve(spec))
+    r = resolve(spec, overrides={"hip_rotation": -90})
+    init = {j.name: j.init for j in r.joints()}
+    assert init["FL_haa"] == -40.0 and init["FR_haa"] == 40.0 and init["RL_haa"] == 40.0 and init["RR_haa"] == -40.0
+    after, _, _ = feet_mm(r)
+    assert len({round(float(p[2]), 4) for p in after.values()}) == 1
+    for leg in before:
+        assert 1.0 < np.linalg.norm(after[leg] - before[leg]) < 40.0, leg
+
+
+def test_a_written_standing_pose_is_kept():
+    """A preset, the caller or the spec's ``joints`` can write the home angles of a leg; they are then left alone."""
+    spec = load_spec("asimpledog")
+    init = {j.name: j.init for j in resolve(spec, preset="circular_030", overrides={"hip_rotation": 60}).joints()}
+    assert (init["FL_hfe"], init["FL_haa"], init["FL_kfe"]) == (44.59, 29.22, -84.56)
+    r = resolve(spec, overrides={"hip_rotation": 30}, joints={"FL_hfe": 40})
+    init = {j.name: j.init for j in r.joints()}
+    assert (init["FL_hfe"], init["FL_haa"], init["FL_kfe"]) == (40, -0.39, -84.35)
+    assert init["FR_haa"] == pytest.approx(-30.96, abs=0.01)  # the other legs follow the angle
+
+
+def test_a_joint_locked_at_an_angle_keeps_its_foot_too():
+    spec = load_spec("asimpledog")
+    before, _, _ = feet_mm(resolve(spec))
+    lock = {"FL_hr": {"locked": 45}, "FR_hr": {"locked": -45}, "RL_hr": {"locked": 45}, "RR_hr": {"locked": -45}}
+    r = resolve(spec, joints=lock)
+    after, b, _ = feet_mm(r)
+    assert b.info["ndof"] == 12
+    for leg in before:
+        assert np.allclose(after[leg], before[leg], atol=1e-4), leg
+
+
+def test_keep_foot_in_a_robot_written_in_python():
+    from robot_bones import RobotSpec
+
+    def leg(turn):
+        spec = RobotSpec("one_leg")
+        spec.motor("rs06")
+        trunk = spec.base("trunk", shape={"type": "box", "size": [200, 120, 80]}, mass=2.0)
+        hip = trunk.joint("hip", motor="rs06", out=[0, 75, 0], z=[0, 1, 0], range=(-90, 90), init=30)
+        side = hip.link("hip_link").joint("side", motor="rs06", out=[-60, 80, 0], z=[1, 0, 0], range=(-60, 60))
+        twist = side.link("side_link").joint(
+            "twist", motor="rs06", out=[50, 0, -30], z=[0, 0, -1], init=turn, keep_foot=True
+        )
+        knee = twist.link("thigh").joint("knee", motor="rs06", out=[0, 0, -170], z=[0, 1, 0], range=(-150, 0), init=-60)
+        knee.link("shank", foot={"pos": [0, 0, -220], "r": 18})
+        return spec.design().robot
+
+    def foot(robot):
+        b = build(robot, scene=False, floating=False)
+        d = mujoco.MjData(b.model)
+        d.qpos[:] = b.home_qpos()
+        mujoco.mj_forward(b.model, d)
+        return d.geom("shank_foot").xpos - d.body("trunk").xpos
+
+    straight, turned = leg(0), leg(40)
+    assert {j.name: j.init for j in straight.joints()} == {"hip": 30, "side": 0, "twist": 0, "knee": -60}
+    assert {j.name: j.init for j in turned.joints()}["side"] != 0
+    assert np.allclose(foot(turned), foot(straight), atol=1e-7)
+
+
 def test_save_roundtrip(tmp_path):
     from robot_bones import variations
 

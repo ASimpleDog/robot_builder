@@ -36,6 +36,32 @@ from robot_bones import Design
 layouts = [Design.load("asimpledog", preset=name) for name in Design.load("asimpledog").presets]
 ```
 
+(hip-rotation)=
+### 髋旋转角
+
+`hip_rotation` 是腿的 twist angle，也就是四个 HR 关节在初始位姿下的角度。
+左侧两条腿取 `+hip_rotation`，右侧两条腿取 `-hip_rotation`。正值让膝盖朝外转，负值朝里转。
+默认 0°，范围 -90° 到 90°。
+
+脚留在原地：每条腿的 HFE、HAA、KFE 换成能让脚保持原位的角度。
+30° 时左前腿站在 HFE 45.75°、HAA 30.96°、KFE -84.35°。
+HAA 朝机身中线一侧的限位是 40°，膝盖朝里转超过 45° 就会碰到。
+再往里转，HAA 停在限位上，脚落在这条腿够得到的最近位置。
+-90° 时每只脚朝外多出 17 mm，机身高 26 mm。
+
+HR 仍然是带电机的关节，所以机器人还是 16 个关节。要 12 个关节的机器人，就把 HR 锁住：
+
+```python
+from robot_bones import Design
+
+twisted = Design.load("asimpledog").set(hip_rotation=30)
+locked = Design.load("asimpledog").with_joints(
+    {"FL_hr": {"locked": 30}, "FR_hr": {"locked": -30}, "RL_hr": {"locked": 30}, "RR_hr": {"locked": -30}}
+)
+```
+
+这两台机器人的四只脚都和 0° 时站在同样的位置。预设用的是各自写好的站立位姿。
+
 ## 对标机器人
 
 其余 9 台来自公开模型。导入器读原模型零位时每个关节轴的位置和方向、限位、初始位姿，以及各连杆的质量和质心，

@@ -110,6 +110,7 @@ A joint entry puts one motor on its parent link and carries the child link.
 | `range` | Joint limits. Without it the joint has no limits. |
 | `init` | Angle in the home pose. |
 | `locked` | Angle at which the joint is held. A locked joint is not a degree of freedom. |
+| `keep_foot` | With `true`, the foot of the leg stays where it is when `init` or `locked` of this joint is not 0. The other free joints between the base and the foot take the home angles that hold the foot there, each inside its `range`. Home angles that a preset or the `joints` key of the file writes are kept as they are. The HR joints of `asimpledog` use it for [`hip_rotation`](#hip-rotation). |
 | `semantic` | A role such as `hip_pitch` or `knee`, for code that maps one robot to another. |
 | `link` | The child link. |
 

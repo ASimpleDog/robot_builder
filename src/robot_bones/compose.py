@@ -116,6 +116,7 @@ class LinkSpec:
         sign: float | None = None,
         semantic: str | None = None,
         when: str | None = None,
+        keep_foot: bool | None = None,
         **more: Any,
     ) -> JointSpec:
         """Mount a motor on this link and return the joint.
@@ -125,6 +126,8 @@ class LinkSpec:
         middle of the motor. ``z`` is the axis, pointing from the back of the motor to its output; ``x`` is the
         side the cable leaves on. ``range`` and ``init`` are in degrees; ``locked`` freezes the joint at an angle.
         ``when`` names an option: the motor and everything it carries exist only while that option is on.
+        With ``keep_foot`` the foot of the leg stays where it is when this joint's home angle is not 0: the leg's
+        other joints take the home angles that hold it there.
         """
         if sum(v is not None for v in (out, pos, center)) > 1:
             raise ValueError(f"joint '{name}': give one of out, pos and center")
@@ -143,6 +146,7 @@ class LinkSpec:
                 "init": init,
                 "locked": locked,
                 "sign": sign,
+                "keep_foot": keep_foot,
                 **_plain(more),
             }
         )

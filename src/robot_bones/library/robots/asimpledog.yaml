@@ -18,6 +18,7 @@ zh:
     hip_offset: HFE 输出面到髋点 H 的距离
     haa_back: HAA 输出面在髋点 H 后方的距离
     hr_drop: HR 输出面在髋点 H 下方的距离
+    hip_rotation: 髋旋转角：腿的 twist angle（正值膝盖朝外）
     thigh_len: 髋点 H 到膝轴的距离
     knee_y: 膝电机输出面相对髋点的横向位置
     shank_len: 膝轴到足端中心的距离
@@ -42,6 +43,7 @@ params:
   hip_offset:  {value: 81, min: 60, max: 160, desc: Distance from the HFE output face to hip point H, group: Hip}
   haa_back:    {value: 64, min: 50, max: 140, desc: Distance of the HAA output face behind hip point H, group: Hip}
   hr_drop:     {value: 26, min: 26, max: 100, desc: Distance of the HR output face below hip point H, group: Hip}
+  hip_rotation: {value: 0, min: -90, max: 90, step: 1, unit: deg, desc: "Hip rotation: twist angle of the legs (positive turns the knees outward)", group: Hip}
   thigh_len:   {value: 196.5, min: 120, max: 400, desc: Distance from hip point H to the knee axis, group: Leg}
   knee_y:      {value: -13.7, min: -60, max: 60, desc: Lateral position of the knee motor output face from the hip point, group: Leg}
   shank_len:   {value: 268.5, min: 120, max: 500, desc: Distance from the knee axis to the foot centre, group: Leg}
@@ -84,6 +86,7 @@ templates:
                 z: [0, 0, -1]
                 x: [1, 0, 0]  # cable outlet to the front
                 range: [-180, 180]
+                keep_foot: true   # for a home angle other than 0, HFE, HAA and KFE take the angles that leave the foot in place
                 link:
                   name: thigh
                   semantic: thigh
@@ -110,12 +113,14 @@ base:
   mounts:
     - {type: iphone_17_pro, name: phone, pos: [body_len/2 - 30, 0, body_height/2 + 48], pitch: phone_pitch, orientation: landscape}
   # The default standing pose is that of the circular 0 deg layout, with HR free.
+  # hip_rotation is the home angle of HR: +hip_rotation on the left legs, -hip_rotation on the right legs. The angles
+  # of HFE, HAA and KFE written here hold for hip_rotation = 0.
   # With mirror_axes off, the HAA of FR and RL turns the other way from FL, so those instances carry their own limits
   children:
-    - {use: leg, prefix: FL_, reflect: [1, 1, 1], joints: {hfe: {init: 53.53}, haa: {init: -0.39}, kfe: {init: -84.35}}}
-    - {use: leg, prefix: FR_, reflect: [1, -1, 1], joints: {hfe: {init: -53.53}, haa: {init: 0.39, range: [-220, 40]}, kfe: {init: 84.35}}}
-    - {use: leg, prefix: RL_, reflect: [-1, 1, 1], joints: {hfe: {init: 53.53}, haa: {init: 0.39, range: [-220, 40]}, kfe: {init: -84.35}}}
-    - {use: leg, prefix: RR_, reflect: [-1, -1, 1], joints: {hfe: {init: -53.53}, haa: {init: -0.39}, kfe: {init: 84.35}}}
+    - {use: leg, prefix: FL_, reflect: [1, 1, 1], joints: {hfe: {init: 53.53}, haa: {init: -0.39}, hr: {init: hip_rotation}, kfe: {init: -84.35}}}
+    - {use: leg, prefix: FR_, reflect: [1, -1, 1], joints: {hfe: {init: -53.53}, haa: {init: 0.39, range: [-220, 40]}, hr: {init: -hip_rotation}, kfe: {init: 84.35}}}
+    - {use: leg, prefix: RL_, reflect: [-1, 1, 1], joints: {hfe: {init: 53.53}, haa: {init: 0.39, range: [-220, 40]}, hr: {init: hip_rotation}, kfe: {init: -84.35}}}
+    - {use: leg, prefix: RR_, reflect: [-1, -1, 1], joints: {hfe: {init: -53.53}, haa: {init: -0.39}, hr: {init: -hip_rotation}, kfe: {init: 84.35}}}
 # Eight layouts with HR locked at a given angle (12 degrees of freedom). init is the standing pose of each layout
 # (trunk 350 mm above the ground).
 presets:

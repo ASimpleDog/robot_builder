@@ -36,6 +36,33 @@ from robot_bones import Design
 layouts = [Design.load("asimpledog", preset=name) for name in Design.load("asimpledog").presets]
 ```
 
+(hip-rotation)=
+### Hip rotation
+
+`hip_rotation` is the twist angle of the legs: the angle of the four HR joints in the home pose.
+The left legs take `+hip_rotation` and the right legs `-hip_rotation`.
+A positive angle turns the knees outward, a negative angle turns them inward.
+The default is 0° and the range is -90° to 90°.
+
+The feet stay where they are: HFE, HAA and KFE of each leg take the home angles that hold the foot in its place.
+At 30° the front left leg stands at HFE 45.75°, HAA 30.96° and KFE -84.35°.
+The HAA joint has a limit of 40° towards the middle of the robot, and knees turned inward by more than 45° reach it.
+From there the HAA stays at its limit and each foot ends as near to its place as the leg allows.
+At -90° each foot is 17 mm further out and the trunk stands 26 mm higher.
+
+HR stays a joint with its motor, so the robot keeps its 16 joints. Lock the HR joints for a robot with 12 joints:
+
+```python
+from robot_bones import Design
+
+twisted = Design.load("asimpledog").set(hip_rotation=30)
+locked = Design.load("asimpledog").with_joints(
+    {"FL_hr": {"locked": 30}, "FR_hr": {"locked": -30}, "RL_hr": {"locked": 30}, "RR_hr": {"locked": -30}}
+)
+```
+
+Both robots stand on the same four points as the robot at 0°. A preset keeps its own standing pose.
+
 ## Benchmark robots
 
 The nine other robots come from public models. The importer reads, at the zero pose of the source model,

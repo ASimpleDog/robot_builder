@@ -109,6 +109,7 @@ motors:
 | `range` | 关节限位。不写就没有限位。 |
 | `init` | 初始位姿下的角度。 |
 | `locked` | 把关节锁在这个角度。锁住的关节不算自由度。 |
+| `keep_foot` | 写 `true` 时，这个关节的 `init` 或 `locked` 不是 0，这条腿的脚也留在原地：从基座到脚之间其余没锁的关节，换成能让脚保持原位的初始角度，各自不超出 `range`。预设或文件里 `joints` 键写明的初始角度保持不动。`asimpledog` 的 HR 关节用它实现 [`hip_rotation`](#hip-rotation)。 |
 | `semantic` | 关节的角色，例如 `hip_pitch`、`knee`，供在不同机器人之间做对应的代码使用。 |
 | `link` | 子连杆。 |
 

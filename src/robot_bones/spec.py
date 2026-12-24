@@ -29,6 +29,8 @@ A joint definition places one motor on its parent link and carries the child lin
     x: [1, 0, 0]                  # cable outlet direction (optional)
     sign: 1                       # hinge axis = sign * z
     range: [-90, 90]
+    init: 30                      # home angle
+    keep_foot: true               # another home angle than 0 leaves the foot of this leg where it is (optional)
     link: {name: hip, shape: {type: l_plate}, children: [...]}
 
 Every link frame is parallel to its parent's frame when all joint angles are 0, and
@@ -137,6 +139,7 @@ class Joint:
     frame: str = "out"  # where the child link frame sits: "out" (output face) or "center" (motor centre)
     origin: np.ndarray | None = None  # the joint point: origin of the child link frame, in the parent link frame
     shift: float = 0.0  # mm the motor is slid along its axis away from the place ``frame`` gives it
+    keep_foot: bool = False  # the leg's other joints follow this joint's home angle so the foot stays (see _keep_feet)
 
     @property
     def y(self):
@@ -498,6 +501,7 @@ class _Expander:
             frame=frame,
             origin=origin,
             shift=shift,
+            keep_foot=bool(d.get("keep_foot", False)),
         )
         J.child = self.link(d.get("link") or {"name": d.get("name", "joint") + "_link"}, env, S, prefix, driven_by=J)
         return J
@@ -538,6 +542,78 @@ class _Expander:
             return evaluate_vec(v, env)
         except ExprError as e:
             raise SpecError(f"{what}: {e}") from None
+
+
+def _turn(axis, deg) -> np.ndarray:
+    """The rotation by ``deg`` degrees about the unit vector ``axis``."""
+    t = np.radians(deg)
+    k = np.array([[0.0, -axis[2], axis[1]], [axis[2], 0.0, -axis[0]], [-axis[1], axis[0], 0.0]])
+    return np.eye(3) + np.sin(t) * k + (1.0 - np.cos(t)) * (k @ k)
+
+
+def _foot_point(chain, link, angles) -> np.ndarray:
+    """Centre of the foot of ``link`` in the base frame (mm), with the joints of ``chain`` at ``angles`` (degrees)."""
+    R, p = np.eye(3), np.zeros(3)
+    for j, q in zip(chain, angles, strict=True):
+        p = p + R @ j.p_link
+        R = R @ _turn(j.axis, q)
+    return p + R @ link.foot["pos"]
+
+
+def _keep_feet(robot: Robot, stated: set) -> None:
+    """Home angles for the legs that have a joint marked ``keep_foot``.
+
+    The home angles of the robot file hold for that joint at 0. When its home angle (or the angle it is locked at)
+    is another one, the free joints between the base and the foot take the home angles that leave the centre of the
+    foot where it was, each inside its range. Where the ranges do not allow that, the foot ends as near as they do.
+    A leg is left as it is when one of these joints has a home angle in ``stated``: the names of the joints whose
+    home angle a preset, the spec's ``joints`` or the caller wrote.
+    """
+    for mark in [j for j in robot.joints() if j.keep_foot]:
+        chain, j = [], mark
+        while j is not None:
+            chain.insert(0, j)
+            j = j.parent.driven_by
+        link = mark.child
+        while link.foot is None and link.joints:
+            chain.append(link.joints[0])
+            link = link.joints[0].child
+        turn = mark.locked if mark.locked is not None else mark.init
+        free = [k for k, j in enumerate(chain) if j is not mark and j.locked is None]
+        if link.foot is None or not free or abs(turn) < 1e-12 or any(chain[k].name in stated for k in free):
+            continue
+        q = np.array([j.locked if j.locked is not None else j.init for j in chain], dtype=float)
+        at = chain.index(mark)
+        q[at] = 0.0
+        target = _foot_point(chain, link, q)
+        lo = np.array([chain[k].range[0] if chain[k].range else -np.inf for k in free])
+        hi = np.array([chain[k].range[1] if chain[k].range else np.inf for k in free])
+        steps = int(np.ceil(abs(turn) / 10.0))  # in steps of at most 10 degrees, so the leg stays on its branch
+        for n in range(1, steps + 1):
+            q[at] = turn * n / steps
+            for _ in range(60):
+                miss = _foot_point(chain, link, q) - target
+                if np.linalg.norm(miss) < 1e-9:
+                    break
+                J = np.zeros((3, len(free)))
+                for c, k in enumerate(free):
+                    dq = q.copy()
+                    dq[k] += 1e-4
+                    J[:, c] = (_foot_point(chain, link, dq) - target - miss) / 1e-4
+                step = np.linalg.lstsq(J, -miss, rcond=None)[0]
+                # a joint at the end of its range that would leave it stays there; the others do what they can
+                held = ((q[free] <= lo + 1e-12) & (step < 0)) | ((q[free] >= hi - 1e-12) & (step > 0))
+                if held.any() and not held.all():
+                    step[:] = 0.0
+                    step[~held] = np.linalg.lstsq(J[:, ~held], -miss, rcond=None)[0]
+                elif held.all():
+                    break
+                size = np.linalg.norm(step)
+                if size < 1e-10:
+                    break
+                q[free] = np.clip(q[free] + step * min(1.0, 10.0 / size), lo, hi)
+        for k in free:
+            chain[k].init = float(round(q[k], 6))
 
 
 def resolve(
@@ -640,6 +716,7 @@ def resolve(
             jmap[jn].init = float(jo["init"])
         if "locked" in jo:
             jmap[jn].locked = None if jo["locked"] is None else float(jo["locked"])
+    _keep_feet(robot, {jn for jn, jo in joint_over.items() if "init" in jo})
 
     from .shapes import resolve_shapes
 
