@@ -901,38 +901,14 @@ async function showLineup() {
   S.raceResults = null;
   viewer.clear();
   viewer.setTerrain(null);
-  const items = robots.map((sc) => {
-    const v = viewer.add(sc, { data: sc });
-    v.setVis({ sites: false, frames: false, edges: S.vis.edges });
-    const box = new T.Box3().setFromObject(v.group);
-    sc.info.top = box.max.z - sc.info.base_height;          // how far the robot reaches above its base origin
-    return { sc, v, box, w: box.max.y - box.min.y };
-  });
+  const items = viewer.lineup(robots, (sc) => `<b>${sc.label}</b><span class="mt">${sc.info.ndof} DoF  ${sc.info.mass.toFixed(1)} kg</span>`, { edges: S.vis.edges });
+  for (const it of items) {
+    it.sc.info.top = it.box.max.z - it.sc.info.base_height;          // how far the robot reaches above its base origin
+    it.tag.element.addEventListener('click', () => { setMode('edit', false); openRobot(it.sc.name); });
+    it.v.tag = it.tag;
+    if (it.sc.has_skin) skinPack(it.sc.name).then((p) => { if (viewer.views.includes(it.v)) { it.v.setSkin(p); it.v.setSkinMix(S.lineupMix ?? 1); } });
+  }
   S.lineViews = items;
-  // two rows: the shorter half in front, the taller half behind
-  const byH = [...items].sort((a, b) => a.box.max.z - b.box.max.z);
-  const nFront = items.length > 4 ? Math.ceil(items.length / 2) : items.length;
-  const rows = [items.filter((it) => byH.indexOf(it) < nFront), items.filter((it) => byH.indexOf(it) >= nFront)];
-  let maxH = 0, minY = 0;
-  rows.forEach((row, ri) => {
-    const gap = 0.42, x = rows[1].length ? (ri === 0 ? 1.0 : -1.25) : 0;
-    const total = row.reduce((t, it) => t + (it.box.max.y - it.box.min.y), 0) + gap * (row.length - 1);
-    let y = -total / 2;
-    minY = Math.min(minY, y);
-    for (const it of row) {
-      const w = it.box.max.y - it.box.min.y, cy = y + w / 2;
-      it.v.group.position.set(x - (it.box.max.x + it.box.min.x) / 2, cy - (it.box.max.y + it.box.min.y) / 2, it.v.group.position.z);
-      const lab = viewer.textLabel(`<b>${it.sc.label}</b><span class="mt">${it.sc.info.ndof} DoF  ${it.sc.info.mass.toFixed(1)} kg</span>`,
-        new T.Vector3(x + (it.box.max.x - it.box.min.x) / 2 + 0.1, cy, 0), 'tag pick');
-      lab.center.set(0.5, 0);
-      lab.element.addEventListener('click', () => { setMode('edit', false); openRobot(it.sc.name); });
-      it.v.tag = lab;
-      if (it.sc.has_skin) skinPack(it.sc.name).then((p) => { if (viewer.views.includes(it.v)) { it.v.setSkin(p); it.v.setSkinMix(S.lineupMix ?? 1); } });
-      y += w + gap;
-      maxH = Math.max(maxH, it.box.max.z);
-    }
-  });
-  viewer.ruler(rows[1].length ? -1.25 : 0, minY - 0.45, Math.ceil(maxH * 2) / 2);
   viewer.fit({ dir: [1, -0.2, 0.46], pad: 1.06, lift: 0.05 });
   status(tr`${robots.length} 台机器人`);
   renderPanel();

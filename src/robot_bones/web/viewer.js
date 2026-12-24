@@ -510,6 +510,38 @@ export class Viewer {
     return this.addExtra(l);
   }
 
+  // Stand robots side by side at one scale: in two rows when there are more than four, the shorter half in front
+  // and the taller half behind, with a height ruler beside them. `tag(scene)` is the HTML of the name under a robot.
+  // Gives { sc, v, box, w, tag } for each scene; `box` is the robot's box before it was moved to its place.
+  lineup(scenes, tag, vis = {}) {
+    const items = scenes.map((sc) => {
+      const v = this.add(sc, { data: sc });
+      v.setVis({ sites: false, frames: false, ...vis });
+      const box = new T.Box3().setFromObject(v.group);
+      return { sc, v, box, w: box.max.y - box.min.y };
+    });
+    const byH = [...items].sort((a, b) => a.box.max.z - b.box.max.z);
+    const nFront = items.length > 4 ? Math.ceil(items.length / 2) : items.length;
+    const rows = [items.filter((it) => byH.indexOf(it) < nFront), items.filter((it) => byH.indexOf(it) >= nFront)];
+    let maxH = 0, minY = 0;
+    rows.forEach((row, ri) => {
+      const gap = 0.42, x = rows[1].length ? (ri === 0 ? 1.0 : -1.25) : 0;
+      const total = row.reduce((t, it) => t + it.w, 0) + gap * (row.length - 1);
+      let y = -total / 2;
+      minY = Math.min(minY, y);
+      for (const it of row) {
+        const cy = y + it.w / 2;
+        it.v.group.position.set(x - (it.box.max.x + it.box.min.x) / 2, cy - (it.box.max.y + it.box.min.y) / 2, it.v.group.position.z);
+        it.tag = this.textLabel(tag(it.sc), new T.Vector3(x + (it.box.max.x - it.box.min.x) / 2 + 0.1, cy, 0), 'tag pick');
+        it.tag.center.set(0.5, 0);
+        y += it.w + gap;
+        maxH = Math.max(maxH, it.box.max.z);
+      }
+    });
+    this.ruler(rows[1].length ? -1.25 : 0, minY - 0.45, Math.ceil(maxH * 2) / 2);
+    return items;
+  }
+
   setTerrain(t) {
     if (this.terrain) { this.terrain.geometry.dispose(); this.terrain.removeFromParent(); this.terrain = null; }
     this.grid.visible = this.shadowPlane.visible = !t;
