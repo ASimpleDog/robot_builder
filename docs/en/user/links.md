@@ -37,7 +37,7 @@ The option `link_style` selects how links are drawn.
 
 | Style | Drawing |
 | --- | --- |
-| `bone` | A clear ball around the driving motor, and a white rod from the centre of the output face to the centre of each carried motor's mounting face or to the foot. For a motor with `motor_shift`, the rod ends where the face is without the shift, and a stub along the axis reaches the motor. This is the default. |
+| `bone` | A clear ball around the driving motor, and a white rod from the centre of the output face to the centre of each carried motor's mounting face or to the foot. Between two motors whose axes are perpendicular, the rod turns once at a right angle. For a motor with `motor_shift`, the rod ends where the face is without the shift, and a stub along the axis reaches the motor. This is the default. |
 | `bent` | A thin pad on the output face, a pad on the next mounting face and a rod with rounded corners between them. The rod is L-shaped where the two faces meet at an angle, and Z-shaped where they are parallel. It follows the centre line of the L-shaped plate. |
 | `collar` | A disc on the output face, a ring around each carried motor and rods between them. |
 | `mannequin` | Ball joints and spindle-shaped segments. |
@@ -51,9 +51,27 @@ from robot_bones import Design
 Design.load("asimpledog", options={"link_style": "bent"}).save("out")
 ```
 
-A style other than `spec` changes the drawing only.
+A style other than `spec` leaves the mass alone.
 The package computes mass, centre of mass and inertia of each link from the shapes of the robot file.
-It then writes these values into the model. Thus two styles give the same dynamics.
+It then writes these values into the model. Thus two styles give the same mass and the same inertia.
+The drawn shapes are the [contact shapes](#contact).
+
+### The right-angle rod
+
+In the style `bone`, a rod between two motors has two straight pieces if the output face of the driving motor and the mounting face of the carried motor are at an angle of more than 30°.
+The first piece lies in the output face, and the second piece lies in the mounting face.
+The corner is on the line that the two faces share. Where the two axes are perpendicular, the corner is a right angle.
+Each piece is a capsule, and the round ends of the two capsules form the corner.
+
+The rod stays straight in three cases: it ends at a foot, the turn makes it more than 1.5 times as long, or a piece is shorter than the radius of the rod.
+
+| Robot | Rods with a corner |
+| --- | --- |
+| `asimpledog` | 12 |
+| `g1` | 10 |
+| `anymal_b`, `anymal_c` | 4 |
+| `tron1` | 2 |
+| `go2`, `b2`, `spot`, `mini_cheetah`, `ur5e` | 0 |
 
 ## Curved rods
 
@@ -97,6 +115,7 @@ A positive angle turns the bend clockwise, seen from the driving motor towards t
 A mirrored copy of a link turns the other way, so a left leg and a right leg stay mirror images.
 
 The bulge applies to the rods of the shapes `auto` and `ball_rod` and to the rods of the styles `bone` and `line`.
+In a rod with a corner, the piece after the corner bends.
 In the style `bent`, it applies to the rod that ends at a foot.
 An L-shaped plate does not change.
 In the MJCF, the URDF and the viewer, a curved rod is 8 straight pieces.
@@ -111,9 +130,36 @@ from robot_bones import Design
 Design.load("asimpledog").set(thigh_bulge=0.2, shank_bulge=-0.15, shank_bulge_angle=90).save("out")
 ```
 
+(contact)=
 ## Contact
 
-- The parts of a robot do not collide with each other. Balls and rods can overlap the motors.
-- On flat ground, only the ball feet touch the ground when the robot walks.
-- When a robot falls, its trunk, links and motors rest on the ground. The drawn shapes are the contact shapes.
-- The option `ground_contact: false` leaves only the feet. The option `collide_links: true` makes the parts collide.
+The shapes in the viewer are the contact shapes. The simulation in the viewer, the MJCF and the URDF use the same ones.
+
+| Part | Contact |
+| --- | --- |
+| Trunk | ground |
+| Motor: body, back and adapter disc | ground |
+| Motor: output flange | ground, or none under an adapter disc |
+| Motor: cable outlet and direction marks | none |
+| Link: each piece of a rod, each plate | ground |
+| Link: clear ball | none |
+| Foot | ground and every other foot |
+| Phone: body | ground |
+| Phone: lenses | none |
+| [Skin](robots.md) | none |
+
+- A part with ground contact touches the floor and the terrain. In the MJCF it has `contype="2"` and `conaffinity="0"`.
+- A part without contact has `contype="0"` and `conaffinity="0"`.
+- A foot has the MuJoCo defaults: `contype` and `conaffinity` are 1. The floor and the terrain have `conaffinity="3"`.
+- The parts of a robot pass through each other. Thus a rod can cross a motor or a clear ball.
+- On the RobStride 06 of `asimpledog`, the cable outlet reaches 7.8 mm beyond the cylinder of the body.
+- A robot with `floating: false` has no contact shapes.
+
+The Scene tab of the viewer has the switch "Contact shapes only". It hides each shape without contact.
+
+| Option | Effect |
+| --- | --- |
+| `ground_contact: false` | Only the feet have contact. |
+| `collide_links: true` | Each contact shape collides with the ground and with each other part of the robot. |
+
+`asimpledog` has 82 contact shapes: the trunk, the body of the phone, 48 motor cylinders, 28 rod pieces and 4 feet.

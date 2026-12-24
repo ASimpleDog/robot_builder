@@ -19,6 +19,7 @@ The model has:
 - one hinge joint and one position actuator for each joint, with the torque limit of the motor;
 - armature, damping and friction of each joint from the motor properties, or the `damping` that the joint gives in the robot file;
 - a site at each [key point](motors.md), a touch sensor at each foot and an IMU on the base;
+- the drawn shapes as [contact shapes](#contact);
 - a keyframe `home` with the home pose, with the lowest foot on the ground;
 - a floor, a light and a camera. `design.build(scene=False)` leaves them out.
 
@@ -37,7 +38,8 @@ It also writes `asimpledog.actuators.json` with stiffness, damping, torque limit
 - Each foot and the IMU get a link without mass, for example `FL_shank_foot`.
 - A joint without limits becomes a `continuous` joint.
 - The visual shapes are URDF primitives. A capsule becomes a cylinder and two spheres. An ellipsoid becomes a sphere of its mean radius.
-- The collision shapes are the ball feet.
+- Each [contact shape](#contact) of the MJCF has a `<collision>` with the geometry of its `<visual>`. A shape without contact has only a `<visual>`.
+- URDF has no contact that is limited to the ground. Switch self-collision off in the simulator. The Isaac Lab file does so.
 
 The tests read each URDF back into MuJoCo. At random joint angles, centre of mass, inertia and foot positions agree to better than 1e-6 m.
 

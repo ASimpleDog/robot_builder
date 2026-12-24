@@ -19,6 +19,7 @@ model = design.model()  # mujoco.MjModel
 - 每个关节一个转动关节和一个位置执行器，力矩上限取电机的峰值力矩；
 - 每个关节的 armature、阻尼和摩擦，取自电机属性；机器人文件的关节上写了 `damping` 的，阻尼用它；
 - 每个[关键点](motors.md)上一个 site，每只脚一个触地传感器，基座上一个 IMU；
+- 画出来的形状同时是[碰撞体](#contact)；
 - 名为 `home` 的关键帧，是初始位姿，最低的那只脚刚好着地；
 - 地面、灯光和相机。`design.build(scene=False)` 不带这些。
 
@@ -37,7 +38,8 @@ URDF 是从编译好的 MuJoCo 模型写出来的，所以质量、惯量、关�
 - 每只脚和 IMU 各有一个无质量的连杆，例如 `FL_shank_foot`。
 - 没有限位的关节写成 `continuous`。
 - 外观形状用 URDF 的基本体：胶囊写成一个圆柱加两个球，椭球写成平均半径的球。
-- 碰撞体是球形足端。
+- MJCF 里的每个[碰撞体](#contact)在 URDF 里有一个 `<collision>`，几何和它的 `<visual>` 相同；没有接触的形状只有 `<visual>`。
+- URDF 写不出「只碰地面」，要在仿真器里关掉自碰撞。导出的 Isaac Lab 文件已经关掉。
 
 测试会把每份 URDF 读回 MuJoCo，在随机关节角下核对质心、惯量和足端位置，偏差小于 1e-6 m。
 

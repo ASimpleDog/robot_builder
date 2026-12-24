@@ -199,7 +199,7 @@ Use a preset with `Design.load("asimpledog", preset="circular_030")` or `--prese
 | `link_density` | `1200` | Density of plates and rods in kg/m³. |
 | `body_density` | `654` | Density of a box without `mass` in kg/m³. |
 | `plate_thickness`, `rod_diameter` | `5`, `20` | Sizes of the link shapes in mm. |
-| `ground_contact` | `true` | Trunk, links and motors touch the ground when the robot falls. |
+| `ground_contact` | `true` | Trunk, links, motors and the phone touch the ground. See [contact](#contact). |
 | `collide_links` | `false` | Parts of the robot collide with each other. |
 | `foot_friction` | `0.8` | Friction coefficient of the feet. |
 

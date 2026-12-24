@@ -70,6 +70,7 @@ The file goes to `$BONES_HOME/robots/`. When the variable is not set, it goes to
 
 The Scene tab has a switch for each of these: motors, links, outlines, the key points with the motor centre lines, the motor frames, the picture of the phone camera and its view cone.
 The last four are off when the page opens.
+The switch "Contact shapes only" hides each shape that does not collide, such as the clear balls. See [contact](#contact).
 The page draws links in the style of the robot file. See [links](links.md).
 
 **Tour** shows eight stations in sequence: motor, links and trunk, presets, benchmark robots, sensors and terrain, simulation, trot of all quadrupeds, design map.

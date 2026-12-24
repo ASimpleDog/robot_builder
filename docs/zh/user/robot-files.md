@@ -198,7 +198,7 @@ presets:
 | `link_density` | `1200` | 板和杆的密度，kg/m³。 |
 | `body_density` | `654` | 没写 `mass` 的箱体的密度，kg/m³。 |
 | `plate_thickness`、`rod_diameter` | `5`、`20` | 连杆形状的尺寸，mm。 |
-| `ground_contact` | `true` | 机器人摔倒时，机身、连杆和电机会碰到地面。 |
+| `ground_contact` | `true` | 机身、连杆、电机和手机会碰到地面，见[接触](#contact)。 |
 | `collide_links` | `false` | 机器人自己的零件之间发生碰撞。 |
 | `foot_friction` | `0.8` | 足端的摩擦系数。 |
 
