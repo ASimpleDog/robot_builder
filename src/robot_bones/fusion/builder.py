@@ -41,6 +41,13 @@ def _vi(s):
     return VI.createByString(s["expr"] if isinstance(s, dict) else s)
 
 
+def _framed(plan):
+    """The parts of the part list that carry frames, as ``{key of the part: its frames}``."""
+    out = {"link:" + link["name"]: link.get("frames", ()) for link in plan["links"]}
+    out.update({"accessory:" + a["name"]: a.get("frames", ()) for a in plan.get("accessories", ())})
+    return out
+
+
 class Builder:
     def __init__(self, plan, design=None, log=print):
         self.plan = plan
@@ -294,9 +301,9 @@ class Builder:
                 for s in m[part] if comp is not None else ():
                     self._verify(comp, s)
                     n += 1
-        for link in self.plan["links"]:
-            comp = self.component(link["name"])
-            for s in link["solids"] if comp is not None else ():
+        for part in self.plan["links"] + self.plan.get("accessories", []):
+            comp = self.component(part["name"])
+            for s in part["solids"] if comp is not None else ():
                 self._verify(comp, s)
                 n += 1
         self.log(f"solids: {n} match the part list")
@@ -683,8 +690,9 @@ class Builder:
             return False
         return max(abs(a * 10.0 - b) for a, b in zip(o.asArray(), origin, strict=False)) < TOL_MM
 
-    def _framed_joint(self, name, owner, origin_name, frame, other, other_origin, owner_moves, origin):
-        """A rigid joint between a joint origin that has a frame of its own (on ``owner``) and a plain one.
+    def _framed_joint(self, name, owner, origin_name, frame, other, other_origin, owner_moves, origin, angle=None):
+        """A rigid joint between a joint origin that has a frame of its own (on ``owner``) and a plain one. With
+        ``angle`` the other part is turned about the frame's z by that expression.
 
         Fusion decides which way a joint origin faces from the entities it is given. The result is measured, and
         if the parts sit the wrong way round the origin is made again flipped, turned, or both."""
@@ -694,8 +702,13 @@ class Builder:
             jo = existing or self._origin(comp, origin_name, frame, flip, turn)
             a = jo.createForAssemblyContext(owner)
             b = other.component.jointOrigins.itemByName(other_origin).createForAssemblyContext(other)
-            j = self._joint(name, a, b) if owner_moves else self._joint(name, b, a)
-            if self._pose_matches(owner, other, frame, origin):
+            j = self._joint(name, a, b, angle) if owner_moves else self._joint(name, b, a, angle)
+            want = frame
+            if angle:  # the frame's x after the turn, by the angle the design has now
+                t, (x, z) = j.angle.value, (frame["x"], frame["z"])
+                side = (z[1] * x[2] - z[2] * x[1], z[2] * x[0] - z[0] * x[2], z[0] * x[1] - z[1] * x[0])
+                want = {"x": [math.cos(t) * u + math.sin(t) * v for u, v in zip(x, side, strict=False)], "z": z}
+            if self._pose_matches(owner, other, want, origin):
                 if flip or turn:
                     self.log(
                         "{}: joint origin made again{}{}".format(
@@ -734,19 +747,20 @@ class Builder:
         )
 
     def frames(self, deadline=None):
-        """The frames of every link as joint origins, named as in the MJCF (see ``plan._frames``). Returns False
-        if ``deadline`` (a time) passed before all of them were made; a later call makes the rest."""
-        for link in self.plan["links"]:
+        """The frames of every link and accessory as joint origins, named as in the MJCF (see ``plan._frames``).
+        Returns False if ``deadline`` (a time) passed before all of them were made; a later call makes the rest."""
+        todo = _framed(self.plan)
+        for key, frames in todo.items():
             comp = None
-            for frame in link.get("frames", ()):
-                comp = comp or self.occurrence("link:" + link["name"]).component
+            for frame in frames:
+                comp = comp or self.occurrence(key).component
                 if comp.jointOrigins.itemByName(frame["name"]) is None:
                     self._reference(comp, frame)
             if deadline is not None and time.time() > deadline:
                 return all(
-                    self.occurrence("link:" + k["name"]).component.jointOrigins.itemByName(f["name"]) is not None
-                    for k in self.plan["links"]
-                    for f in k.get("frames", ())
+                    self.occurrence(k).component.jointOrigins.itemByName(f["name"]) is not None
+                    for k, fs in todo.items()
+                    for f in fs
                 )
         return True
 
@@ -805,6 +819,40 @@ class Builder:
         self.log("joint {}: {} -> {} ({:.1f} s)".format(name, j["parent"], j["child"], time.time() - t0))
         return True
 
+    def accessory(self, a):
+        """One accessory (a phone): a part of its own on its link. Its frame lies on the seat the part list gives in
+        the link, turned about the seat's z by the part list's angle, an expression of the robot's parameters."""
+        name = a["name"]
+        if self.root.joints.itemByName(name + "_mount") is not None:
+            return False
+        t0 = time.time()
+        key = "accessory:" + name
+        occ = self.occurrence(key)
+        if occ is None:
+            occ, fresh = self._new_occurrence(name, key)
+            if fresh:
+                self.solids(occ.component, a["solids"])
+                self._origin(occ.component, "seat")
+                try:
+                    occ.component.description = a["label"]
+                except RuntimeError:
+                    pass  # as for the motors: refused while Fusion works offline
+            occ.attributes.add(GROUP, "done", "1")
+        seat = a["seat"]
+        self._framed_joint(
+            name + "_mount",
+            self.occurrence("link:" + a["link"]),
+            "mount_" + name,
+            seat,
+            occ,
+            "seat",
+            False,
+            [v["value"] for v in seat["pos"]],
+            a["angle"]["expr"],
+        )
+        self.log("{} on {}, turned by {} ({:.1f} s)".format(name, a["link"], a["angle"]["expr"], time.time() - t0))
+        return True
+
     # -- configurations -----------------------------------------------------------------------------------------
     def configurations(self):
         configs = self.plan["configurations"]
@@ -850,15 +898,15 @@ class Builder:
         self.root.isJointsFolderLightBulbOn = False
         for i in range(self.design.allComponents.count):
             self.design.allComponents.item(i).isJointOriginsFolderLightBulbOn = False
-        for link in self.plan["links"]:
-            names = {f["name"] for f in link.get("frames", ())}
+        for key, frames in _framed(self.plan).items():
+            names = {f["name"] for f in frames}
             if not names:
                 continue
-            comp = self.occurrence("link:" + link["name"]).component
+            comp = self.occurrence(key).component
             for i in range(comp.jointOrigins.count):
                 jo = comp.jointOrigins.item(i)
                 if jo.name not in names:
-                    jo.isLightBulbOn = False  # drive and mount_<joint>: the origins the joints sit on
+                    jo.isLightBulbOn = False  # drive, mount_<joint>, seat: the origins the joints sit on
             comp.isJointOriginsFolderLightBulbOn = True
 
     # -- the whole build ----------------------------------------------------------------------------------------
@@ -881,6 +929,8 @@ class Builder:
                 if left:
                     self.log(f"stopped after {time.time() - t0:.0f} s, {left} joints left")
                     return False
+        for a in self.plan.get("accessories", ()):
+            self.accessory(a)
         if not self.frames(None if budget_s is None else t0 + budget_s):
             self.log(f"stopped after {time.time() - t0:.0f} s, frames left")
             return False
@@ -932,21 +982,19 @@ def keypoints(design=None):
 
 def frames(plan, design=None):
     """Where every frame of the part list is now, in the root component: ``{name: [origin (mm), x axis, z axis]}``
-    as nine numbers, read from the joint origins of that name in the links."""
+    as nine numbers, read from the joint origins of that name in the links and the accessories."""
     design = design or adsk.fusion.Design.cast(adsk.core.Application.get().activeProduct)
     root = design.rootComponent
-    wanted = {link["name"]: [f["name"] for f in link.get("frames", ())] for link in plan["links"]}
+    wanted = _framed(plan)
     out = {}
     for i in range(root.occurrences.count):
         occ = root.occurrences.item(i)
         a = occ.attributes.itemByName(GROUP, "part")
-        if a is None:
-            continue
-        kind, _, name = a.value.partition(":")
-        if kind != "link":
+        if a is None or a.value not in wanted:
             continue
         t = occ.transform2
-        for fname in wanted.get(name, ()):
+        for frame in wanted[a.value]:
+            fname = frame["name"]
             jo = occ.component.jointOrigins.itemByName(fname)
             if jo is None:
                 continue

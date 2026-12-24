@@ -171,6 +171,64 @@ def _quat(R):
     return q.tolist()
 
 
+def _axes(mnt: dict, pitch: float | None = None):
+    """Up of a mounted phone in its link, and the axes of its device frame as the columns of a matrix (z out of the
+    screen, so the back of the phone faces forward). ``pitch`` replaces the mount's own."""
+    tilt = float(mnt.get("pitch", 0)) if pitch is None else pitch
+    R = _rot([0, 0, 1], float(mnt.get("yaw", 0))) @ _rot([0, 1, 0], tilt)
+    f, left, up = R[:, 0], R[:, 1], R[:, 2]
+    if float(mnt.get("roll", 0)):
+        Rr = _rot(f, float(mnt["roll"]))
+        left, up = Rr @ left, Rr @ up
+    landscape = mnt.get("orientation", "landscape") != "portrait"
+    return up, (np.column_stack([up, left, -f]) if landscape else np.column_stack([-left, up, -f]))
+
+
+def mounted(link, mnt: dict) -> dict:
+    """A mounted phone as a part of its own that tilts on its link, for the Fusion side (mm and degrees).
+
+    ``pos`` and ``R`` are the seat in the link's frame: the centre of the phone's box, x where the rear cameras look
+    before the tilt, z the axis the phone tilts about. The part's own frame lies on the seat, turned about z by
+    ``pitch``. ``solids`` and ``frames`` are the shapes and the frames of the MJCF in the part's frame; a frame is
+    named as its site."""
+    try:
+        ph = load_phone(mnt.get("type"))
+    except SpecError as error:
+        raise SpecError(f"link '{link.name}': {error}") from None
+    name = mnt.get("name") or ph.key
+    yaw = _rot([0, 0, 1], float(mnt.get("yaw", 0)))
+    seat = np.column_stack([yaw[:, 0], -yaw[:, 2], yaw[:, 1]])
+    part = _axes(mnt, 0.0)[1].T @ seat  # the part's axes in the device frame
+
+    def place(p):
+        return part.T @ (np.asarray(p, float) - ph.centre)
+
+    solids = []
+    for tag, centre, half, rgba in ph.boxes:
+        box = {"kind": "box", "tag": tag, "role": "phone", "rgba": tuple(rgba)}
+        solids.append({**box, "pos": place(centre), "mat": part.T.copy(), "half": np.asarray(half, float)})
+    for tag, centre, radius, half, rgba in ph.cylinders:
+        lens = {"kind": "cylinder", "tag": tag, "role": "lens", "rgba": tuple(rgba), "r": float(radius)}
+        solids.append({**lens, "p0": place(centre - [0, 0, half]), "p1": place(centre + [0, 0, half])})
+    frames = {"device": (np.zeros(3), np.eye(3)), **ph.sites}
+    frames.setdefault("imu", frames["device"])
+
+    def turn(rot):  # the file gives a site's turn to nine digits: take the nearest true rotation, as MuJoCo does
+        u, _, vt = np.linalg.svd(rot)
+        return part.T @ u @ vt
+
+    return {
+        "name": name,
+        "link": link.name,
+        "label": ph.label,
+        "pos": np.asarray(mnt["pos"], float),
+        "R": seat,
+        "pitch": float(mnt.get("pitch", 0)),
+        "solids": solids,
+        "frames": [{"joint": f"{name}_{tag}", "pos": place(p), "R": turn(rot)} for tag, (p, rot) in frames.items()],
+    }
+
+
 def add_mount(builder, body, link, mnt: dict):
     try:
         ph = load_phone(mnt.get("type"))
@@ -178,14 +236,8 @@ def add_mount(builder, body, link, mnt: dict):
         raise SpecError(f"link '{link.name}': {error}") from None
     name = mnt.get("name") or ph.key
     pos = np.asarray(mnt["pos"], float)
-    R = _rot([0, 0, 1], float(mnt.get("yaw", 0))) @ _rot([0, 1, 0], float(mnt.get("pitch", 0)))
-    f, left, up = R[:, 0], R[:, 1], R[:, 2]
-    if float(mnt.get("roll", 0)):
-        Rr = _rot(f, float(mnt["roll"]))
-        left, up = Rr @ left, Rr @ up
     landscape = mnt.get("orientation", "landscape") != "portrait"
-    # The device frame in the link: z out of the screen, so the back of the phone faces forward.
-    D = np.column_stack([up, left, -f]) if landscape else np.column_stack([-left, up, -f])
+    up, D = _axes(mnt)
     origin = pos - D @ ph.centre
 
     def place(p):

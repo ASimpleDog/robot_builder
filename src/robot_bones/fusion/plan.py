@@ -14,6 +14,10 @@ Fusion as one swept body: its path is written here as points with expressions, s
 Each link also lists its frames, under the names the MJCF uses: the link's own frame (the MuJoCo body), the three
 key points of each motor (``<joint>_mount``, ``<joint>_out``, ``<joint>_back``, with the motor's axes), the foot and,
 on the base, ``imu``. Every configuration row says where each frame is in that pose.
+
+A phone on a link (``accessories.py``) is a part of its own under ``accessories``. Its tilt is a sine and a cosine
+of a parameter, so the part list keeps the phone's shapes and frames fixed in the part and gives the tilt as the
+angle of the joint that holds the part on its link.
 """
 
 from __future__ import annotations
@@ -198,7 +202,16 @@ def _snapshot(robot: Robot) -> dict:
             d["foot"] = {"pos": np.asarray(link.foot["pos"], float), "r": float(link.foot["r"])}
         d["frames"] = _frames(robot, link)
         snap["links"].append(d)
+    snap["accessories"] = _accessories(robot)
     return snap
+
+
+def _accessories(robot: Robot) -> list:
+    """What the links carry besides the mechanism (``accessories.py``: a phone), each as a part that tilts on its
+    link."""
+    from ..accessories import mounted
+
+    return [mounted(link, mnt) for link in robot.links() for mnt in link.mounts]
 
 
 def _frames(robot: Robot, link) -> list:
@@ -677,9 +690,10 @@ def expected_keypoints(robot: Robot, pose: dict) -> dict:
     return out
 
 
-def expected_frames(robot: Robot, pose: dict, links: list) -> dict:
-    """Where MuJoCo puts every frame of ``links`` (the part list's links) with the joints at ``pose`` (degrees):
-    ``{name: [origin (mm), x axis, z axis]}`` as nine numbers, in the base link's frame."""
+def expected_frames(robot: Robot, pose: dict) -> dict:
+    """Where MuJoCo puts every frame of the robot with the joints at ``pose`` (degrees): ``{name: [origin (mm),
+    x axis, z axis]}`` as nine numbers, in the base link's frame. A frame of a link is laid on the link's body; a
+    frame of an accessory is read from its site."""
     import mujoco
 
     from ..mjcf import build
@@ -693,15 +707,20 @@ def expected_frames(robot: Robot, pose: dict, links: list) -> dict:
             d.qpos[m.joint(j.name).qposadr[0]] = math.radians(pose[f"q_{j.name}"])
     mujoco.mj_forward(m, d)
     Rb, pb = d.xmat[1].reshape(3, 3), d.xpos[1]  # the base link is the first body after the world
+
+    def nine(origin, R):
+        return [round(float(v), 5) for v in origin] + [round(float(v), 9) for k in (0, 2) for v in R[:, k]]
+
     out = {}
-    for link in links:
-        bid = m.body(link["name"]).id
+    for link in robot.links():
+        bid = m.body(link.name).id
         R, p = Rb.T @ d.xmat[bid].reshape(3, 3), Rb.T @ (d.xpos[bid] - pb) * 1e3
-        for f in link["frames"]:
-            origin = p + R @ np.array([v["value"] for v in f["pos"]])
-            out[f["name"]] = [round(float(v), 5) for v in origin] + [
-                round(float(v), 9) for axis in (f["x"], f["z"]) for v in R @ np.array(axis)
-            ]
+        for f in _frames(robot, link):
+            out[f["joint"]] = nine(p + R @ f["pos"], R @ f["R"])
+    for a in _accessories(robot):
+        for f in a["frames"]:
+            sid = m.site(f["joint"]).id
+            out[f["joint"]] = nine(Rb.T @ (d.site_xpos[sid] - pb) * 1e3, Rb.T @ d.site_xmat[sid].reshape(3, 3))
     return out
 
 
@@ -817,6 +836,25 @@ def fusion_plan(
             )
         links.append(d)
 
+    accessories = []
+    for t in tree["accessories"]:
+        names = set()
+        d = {
+            "name": t["name"],
+            "link": t["link"],
+            "label": t["label"],
+            "seat": _frame(w, {"joint": t["name"], **t}, warnings, f"{t['link']}: {t['name']}"),
+            "angle": w.scalar(t["pitch"], "deg"),
+            "solids": [s for s in (_solid(w, p, names, warnings, t["name"]) for p in t["solids"]) if s],
+            "frames": [],
+        }
+        for f in t["frames"]:
+            frame = _frame(w, f, warnings, f"{t['name']}: frame {f['joint']}")
+            frame["name"] = frame.pop("joint")
+            frame["show"] = frame["name"].endswith("_cam_main_optical")  # where the main camera looks
+            d["frames"].append(frame)
+        accessories.append(d)
+
     joints = []
     for j in robot.joints():
         joints.append(
@@ -856,7 +894,7 @@ def fusion_plan(
         todo.append((c, r))
     for c, r in todo:
         c["expect"] = expected_keypoints(r, c["q"])
-        c["frames"] = expected_frames(r, c["q"], links)
+        c["frames"] = expected_frames(r, c["q"])
 
     return {
         "schema": SCHEMA,
@@ -868,6 +906,7 @@ def fusion_plan(
         "angles": [{"name": n, "value": v} for n, v in home.items()],
         "motors": motors,
         "links": links,
+        "accessories": accessories,
         "joints": joints,
         "base": robot.base.name,
         "configurations": configs,

@@ -145,7 +145,7 @@ def test_the_part_list_names_the_frames_of_the_mjcf():
     from robot_bones import build
 
     spec = load_spec("asimpledog")
-    plan = fusion_plan(spec, presets=False, variants={"twisted": {"hip_rotation": 30}})
+    plan = fusion_plan(spec, presets=False, variants={"twisted": {"hip_rotation": 30, "hip_x": 232.5}})
     assert plan["numeric"] == 0 and plan["warnings"] == []
     frames = {f["name"]: (link["name"], f) for link in plan["links"] for f in link["frames"]}
     assert len(frames) == 17 + 1 + 16 * 3 + 4
@@ -153,9 +153,9 @@ def test_the_part_list_names_the_frames_of_the_mjcf():
     assert frames["FL_hfe_out"][0] == "FL_pitch_link" and frames["FL_shank_foot"][0] == "FL_shank"
     assert frames["FL_hfe_mount"][1]["z"] == [0, 1, 0] and frames["FL_hfe_mount"][1]["x"] == [1, 0, 0]  # the motor
     assert [f["name"] for _, f in frames.values() if f["show"]] == ["trunk", *(f"{leg}_shank_foot" for leg in LEGS)]
-    for row, overrides in (("home", {}), ("twisted", {"hip_rotation": 30})):
+    for row, overrides in (("home", {}), ("twisted", {"hip_rotation": 30, "hip_x": 232.5})):
         c = next(c for c in plan["configurations"] if c["name"] == row)
-        assert set(c["frames"]) == set(frames)
+        assert set(c["frames"]) == set(frames) | {f["name"] for a in plan["accessories"] for f in a["frames"]}
         for name, point in c["expect"].items():  # a key point and the frame of its name are one point
             assert c["frames"][name][:3] == pytest.approx(point, abs=1e-4), name
         b = build(resolve(spec, overrides=overrides), scene=False)
@@ -170,6 +170,64 @@ def test_the_part_list_names_the_frames_of_the_mjcf():
             assert got[3:6] == pytest.approx(R[:, 0], abs=1e-8) and got[6:] == pytest.approx(R[:, 2], abs=1e-8)
         site = (d.site("imu").xpos - trunk.xpos) * 1e3
         assert c["frames"]["imu"][:3] == pytest.approx(site, abs=1e-6)
+
+
+def test_a_phone_goes_to_fusion_as_a_part_that_tilts():
+    """The phone on the trunk is a part of its own. Its seat follows the trunk's parameters, its tilt is the
+    parameter ``phone_pitch``, and its frames are the sites of the MJCF: laid out from the part list's expressions
+    the way Fusion does it, they land on MuJoCo's sites in every row."""
+    import mujoco
+
+    from robot_bones import build
+
+    spec = load_spec("asimpledog")
+    variants = {"down": {"phone_pitch": 40.0}, "long": {"hip_x": 280.0, "body_height": 120.0, "phone_pitch": -10.0}}
+    plan = fusion_plan(spec, presets=False, variants=variants)
+    assert plan["numeric"] == 0 and plan["warnings"] == []
+    (phone,) = plan["accessories"]
+    assert (phone["name"], phone["link"], phone["label"]) == ("phone", "trunk", "iPhone 17 Pro")
+    assert phone["angle"] == {"expr": "phone_pitch", "value": 15.0}
+    assert [(s["name"], s["kind"]) for s in phone["solids"]] == [
+        ("body", "box"),
+        ("lens_ultra_wide", "rod"),
+        ("lens_main", "rod"),
+        ("lens_telephoto", "rod"),
+    ]
+    assert [v["value"] for v in phone["solids"][0]["size"]] == pytest.approx([8.75, 71.85, 150.01])
+    tags = ("device", "magsafe", "cam_ultra_wide_optical", "cam_main_optical", "cam_telephoto_optical")
+    assert [f["name"] for f in phone["frames"]] == [f"phone_{t}" for t in (*tags, "cam_front_optical", "imu")]
+    assert [f["name"] for f in phone["frames"] if f["show"]] == ["phone_cam_main_optical"]
+    for f in phone["frames"]:  # each axis lies along an axis of the part, to the last digit
+        assert sorted(abs(v) for v in f["x"]) == [0, 0, 1] and sorted(abs(v) for v in f["z"]) == [0, 0, 1]
+    seat = phone["seat"]
+    x, z = np.array(seat["x"]), np.array(seat["z"])
+    for row, overrides in (("home", {}), *variants.items()):
+        c = next(c for c in plan["configurations"] if c["name"] == row)
+        b = build(resolve(spec, overrides=overrides), scene=False)
+        d = mujoco.MjData(b.model)
+        d.qpos[:] = b.home_qpos()
+        mujoco.mj_forward(b.model, d)
+        trunk = d.body("trunk")
+        values = parameter_values(plan, overrides)
+        turn = math.radians(fx_eval(phone["angle"]["expr"], values))
+        assert math.degrees(turn) == pytest.approx(overrides.get("phone_pitch", 15.0))
+        part = np.column_stack([x, np.cross(z, x), z]) @ [
+            [math.cos(turn), -math.sin(turn), 0],
+            [math.sin(turn), math.cos(turn), 0],
+            [0, 0, 1],
+        ]
+        origin = np.array([fx_eval(v["expr"], values) for v in seat["pos"]])
+        for f in phone["frames"]:
+            site = d.site(f["name"])
+            want = trunk.xmat.reshape(3, 3).T @ (site.xpos - trunk.xpos) * 1e3
+            R = trunk.xmat.reshape(3, 3).T @ site.xmat.reshape(3, 3)
+            got = origin + part @ [fx_eval(v["expr"], values) for v in f["pos"]]
+            assert got == pytest.approx(want, abs=1e-5), (row, f["name"])
+            assert part @ f["x"] == pytest.approx(R[:, 0], abs=1e-8), (row, f["name"])
+            assert part @ f["z"] == pytest.approx(R[:, 2], abs=1e-8), (row, f["name"])
+            assert c["frames"][f["name"]] == pytest.approx([*want, *R[:, 0], *R[:, 2]], abs=1e-4)
+    look = next(c for c in plan["configurations"] if c["name"] == "down")["frames"]["phone_cam_main_optical"][6:]
+    assert look == pytest.approx([math.cos(math.radians(40)), 0, -math.sin(math.radians(40))], abs=1e-8)
 
 
 def test_a_bent_rod_goes_to_fusion_as_one_path():
