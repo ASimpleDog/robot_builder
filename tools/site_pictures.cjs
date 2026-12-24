@@ -18,28 +18,22 @@ const path = require('path');
   let page = await browser.newPage({ viewport: { width: 1600, height: 1056 }, reducedMotion: 'reduce' });
   await page.goto(`${base}/index.html`);
   await page.waitForSelector('#hero.live');
-  await page.addStyleTag({ content: '.sheet, .caption { visibility: hidden; }' });
+  await page.addStyleTag({ content: '.sheet, .caption, .drive { visibility: hidden; }' });
   await page.waitForTimeout(1500);
   await page.locator('#stage').screenshot({ path: path.join(out, 'hero.jpg'), type: 'jpeg', quality: 88 });
   await page.close();
 
-  // the row of robots, from the Lineup view of the builder, in both languages
+  // the row of robots in both languages: the scene of the homepage itself, which this picture stands in for until
+  // the scene has loaded
   for (const lang of ['en', 'zh']) {
-    page = await browser.newPage({ viewport: { width: 1600 + 78 + 35, height: 900 + 48 }, locale: lang === 'en' ? 'en-US' : 'zh-CN' });
-    await page.goto(`${base}/builder/index.html?lang=${lang}#lineup`);
-    await page.waitForSelector('.tag');
-    // the first slider of the Lineup panel goes from the parametric shapes (0) to the vendor skins (1)
-    await page.locator('#panel input[type="range"]').first().evaluate((el) => { el.value = 0; el.dispatchEvent(new Event('input', { bubbles: true })); });
-    await page.click('#panel-fold');
-    // look from higher up, so that the name under a robot of the back row is clear of the front row
-    const box = await page.locator('#view canvas').first().boundingBox();
-    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-    await page.mouse.down();
-    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2 + 36, { steps: 6 });
-    await page.mouse.up();
-    await page.addStyleTag({ content: '.titleblock, .legend, .simbtn, .pip, .banner, .tourbar, .toast { display: none !important; }' });
+    page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 2, locale: lang === 'en' ? 'en-US' : 'zh-CN' });
+    await page.goto(`${base}/${lang === 'en' ? '' : 'zh/'}index.html`);
+    await page.locator('#lineup').scrollIntoViewIfNeeded();
+    await page.waitForSelector('#lineup.live');
     await page.waitForTimeout(4000);
-    await page.locator('#view').screenshot({ path: path.join(out, `lineup-${lang}.jpg`), type: 'jpeg', quality: 88 });
+    const box = await page.locator('#lineup-scene').boundingBox();
+    const clip = { x: box.x + 1, y: box.y + 1, width: box.width - 2, height: box.height - 2 };   // without the frame's border
+    await page.screenshot({ path: path.join(out, `lineup-${lang}.jpg`), type: 'jpeg', quality: 86, clip });
     await page.close();
   }
   await browser.close();

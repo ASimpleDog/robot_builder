@@ -24,9 +24,21 @@
 </header>
 
 <main id="main">
-<section class="hero" id="hero" data-src="{{root}}data/hero.json">
-  <div class="stage" id="stage">
+<section class="hero" id="hero" data-src="{{root}}data/hero.json" data-sim="{{root}}data/hero_sim_">
+  <div class="stage" id="stage" tabindex="-1">
     <img class="poster" src="{{root}}img/hero.jpg" alt="{{poster_alt}}" width="1600" height="919">
+    <div class="drive" role="group" aria-label="{{sim_label}}">
+      <div class="pad" id="pad" hidden>
+        <button type="button" data-key="KeyW" aria-label="{{sim_forward}}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 10.5l5-5 5 5"/></svg><kbd>W</kbd></button>
+        <button type="button" data-key="KeyA" aria-label="{{sim_left}}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10.5 3l-5 5 5 5"/></svg><kbd>A</kbd></button>
+        <button type="button" data-key="KeyS" aria-label="{{sim_back}}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 5.5l5 5 5-5"/></svg><kbd>S</kbd></button>
+        <button type="button" data-key="KeyD" aria-label="{{sim_right}}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5.5 3l5 5-5 5"/></svg><kbd>D</kbd></button>
+      </div>
+      <div class="simbtns">
+        <button type="button" class="btn" id="sim-reset" hidden>{{sim_reset}}</button>
+        <button type="button" class="btn" id="sim-run" aria-pressed="false" data-run="{{sim_run}}" data-loading="{{sim_loading}}" data-stop="{{sim_stop}}"><svg viewBox="0 0 12 12" aria-hidden="true"><path class="go" d="M2.5 1.2v9.6L10.8 6z"/><path class="halt" d="M2 2h8v8H2z"/></svg><span>{{sim_run}}</span></button>
+      </div>
+    </div>
   </div>
   <div class="sheet">
     <h1>{{h1}}</h1>
@@ -57,7 +69,7 @@
       <a class="btn" href="{{docs_href}}">{{cta_docs}}</a>
     </p>
   </div>
-  <p class="caption">{{hero_caption}}</p>
+  <p class="caption" id="caption" role="status" data-still="{{hero_caption}}" data-drive="{{sim_caption}}" data-fell="{{sim_fell}}" data-failed="{{sim_failed}}">{{hero_caption}}</p>
 </section>
 
 <section class="band" id="outputs">
@@ -91,8 +103,10 @@ write_designs(batch, <span class="s">"batch"</span>)</code></pre>
     <p>{{lib_p}}</p>
   </div>
   <div class="body">
-    <figure class="lineup">
-      <img src="{{root}}img/lineup-{{language}}.jpg" alt="{{lineup_alt}}" width="1600" height="900" loading="lazy">
+    <figure class="lineup" id="lineup" data-src="{{root}}builder/data/" data-open="{{builder_href}}">
+      <div class="scene" id="lineup-scene">
+        <img src="{{root}}img/lineup-{{language}}.jpg" alt="{{lineup_alt}}" width="1528" height="1018" loading="lazy">
+      </div>
       <figcaption>{{lineup_caption}}</figcaption>
     </figure>
     <div class="two tables">
@@ -164,5 +178,6 @@ uv run bones serve --open</code></pre>
   <a href="{{other_href}}" lang="{{other_lang}}">{{other_name}}</a>
 </footer>
 <script type="module" src="{{root}}home.js"></script>
+<script type="module" src="{{root}}lineup.js"></script>
 </body>
 </html>

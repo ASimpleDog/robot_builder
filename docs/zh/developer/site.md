@@ -33,7 +33,10 @@ uv run python -m http.server 8000 -d site/build
 | --- | --- |
 | `site/home.html` | 页面。`{{name}}` 这样的位置在构建时填入文字或数值。 |
 | `site/home.json` | 中英文文字，每个位置一条。 |
-| `site/home.css`、`site/home.js` | 样式，以及小 builder 的脚本。 |
+| `site/home.css` | 样式。 |
+| `site/home.js` | 小 builder 和它的物理仿真。 |
+| `site/blend.js` | 算出网格格点之间的机器人：场景和 MuJoCo 模型。 |
+| `site/lineup.js` | 机器人库的 3D 场景。 |
 | `site/img/` | 图片。 |
 | `site/paper.html` | 论文那一节。 |
 | `site/wrangler.jsonc` | 托管 `site/build/` 的 Cloudflare Worker。 |
@@ -49,6 +52,15 @@ uv run python -m http.server 8000 -d site/build
 静态页面背后没有 Python。构建时，两个长度各取三个值排成 3 × 3 的网格，每种电机在每个格点生成一次机器人，一共 36 个场景，写进 `data/hero.json`。
 页面取滑块位置周围的四个场景做插值，再用 builder 的查看器（`builder/viewer.js`）画出来。
 
+点“运行物理仿真”，页面用 builder 的仿真（`builder/sim.js`，WebAssembly 版 MuJoCo）跑屏幕上这台机器人。
+MuJoCo 约 6 MB，和所选电机的模型一样，第一次点按钮时才下载。
+W A S D 和页面上的四个方向键控制小跑，R 回到起点。
+拖滑块或换电机会结束当前仿真，再用新的机器人开始。
+
+构建时每种电机写一个模型文件 `data/hero_sim_<motor>.json`，每个约 63 kB。
+同一种电机的九个 MJCF 文字相同，只有 150 个左右的数不一样。文件里文字只存一份，在这些数的位置切开，另存每个格点上的数。
+`blend.js` 取滑块位置周围四个格点的数做插值，拼出模型。滑块正好在格点上时，拼出来的就是 `bones export` 给这台机器人写的文件。
+
 小 builder 显示什么，由 `tools/build_site.py` 开头的几个常量决定：
 
 | 常量 | 含义 |
@@ -58,9 +70,16 @@ uv run python -m http.server 8000 -d site/build
 | `HERO_MOTORS` | 按钮对应的电机。 |
 | `HERO_ALIAS` | 按钮替换的是机器人里的哪个电机别名。 |
 
+## 机器人合影
+
+介绍机器人库的那一节，把库里的机器人按同一比例放在一个 3D 场景里。
+读者滚动到这一节附近时，`site/lineup.js` 才去取 builder 的场景文件（`builder/data/scene_<robot>.json`，合计约 440 kB），再用 `Viewer.lineup` 摆好位置，builder 的 Lineup 视图用的也是这个方法。
+机器人下面的名字是链接，点了在 builder 里打开这台机器人。
+场景加载完之前，或者浏览器没有 WebGL 时，页面显示图片 `img/lineup-<language>.jpg`。
+
 ## 图片
 
-`tools/site_pictures.cjs` 用 Playwright 从构建好的网站上截图：3D 视图加载完之前页面显示的那张静态图，以及中英文两张机器人合影。
+`tools/site_pictures.cjs` 用 Playwright 从构建好的网站上截图：小 builder 加载完之前页面显示的那张静态图，以及中英文两张机器人合影。
 
 ```bash
 uv run python tools/build_site.py --skip-docs

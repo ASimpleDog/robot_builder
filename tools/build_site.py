@@ -3,6 +3,7 @@
     site/build/index.html        homepage in English
     site/build/zh/index.html     homepage in Chinese
     site/build/data/hero.json    the robots of the small builder on the homepage
+    site/build/data/hero_sim_<motor>.json    their MuJoCo models, for the physics of the small builder
     site/build/builder/          the web viewer as static files (`bones static`)
     site/build/docs/             the documentation site (docs/build_docs.py)
 
@@ -11,8 +12,8 @@ it gives absolute links in the documentation's `llms.txt`. `--skip-docs` leaves 
 look at the homepage.
 
 The sources of the homepage are in `site/`: `home.html` is the page with `{{name}}` slots, `home.json` holds the
-texts of both languages, `home.css` and `home.js` are copied as they are. `site/img/` holds the pictures;
-`tools/site_pictures.cjs` takes them from the built site.
+texts of both languages, the style `home.css` and the scripts `home.js`, `blend.js` and `lineup.js` are copied as they
+are. `site/img/` holds the pictures; `tools/site_pictures.cjs` takes them from the built site.
 """
 
 from __future__ import annotations
@@ -32,7 +33,7 @@ SITE = ROOT / "site"
 sys.path.insert(0, str(ROOT / "src"))
 
 from robot_bones.catalog import find_motors  # noqa: E402
-from robot_bones.server import make_scene, robots_index  # noqa: E402
+from robot_bones.server import export_text, make_scene, robots_index  # noqa: E402
 from robot_bones.static_site import _delta, export_static  # noqa: E402
 
 # The small builder on the homepage: one robot, two lengths and the motor type.
@@ -89,6 +90,41 @@ def hero_data() -> dict:
         "base": base,
         "cells": cells,
     }
+
+
+NUMBER = re.compile(r"-?\d+\.?\d*(?:[eE][-+]?\d+)?")
+
+
+def hero_models() -> dict[str, dict]:
+    """The MuJoCo model of the homepage builder for each motor, at the nodes of the grid of the scenes.
+
+    The models of one motor have the same text and differ in some of the numbers. ``parts`` is the first model cut
+    at those numbers and ``nodes`` holds them for each node, in the order of the scenes. The page writes the model
+    for a slider position by mixing the numbers of the four nodes around it (site/blend.js).
+    """
+    (ax, xs), (ay, ys) = HERO_AXES.items()
+    packs = {}
+    for name in HERO_MOTORS:
+        models = []
+        for y in ys:
+            for x in xs:
+                req = {"name": HERO_ROBOT, "format": "mjcf", "overrides": {ax: x, ay: y}}
+                if name != HERO_ALIAS:
+                    req["motors"] = {HERO_ALIAS: {"file": name}}
+                models.append(export_text(req)[0])
+        first = models[0]
+        if any(NUMBER.sub("0", m) != NUMBER.sub("0", first) for m in models):
+            raise ValueError(f"the models of {HERO_ROBOT} with {name} differ in more than numbers")
+        numbers = [NUMBER.findall(m) for m in models]
+        spans = [m.span() for m in NUMBER.finditer(first)]
+        varying = [i for i in range(len(spans)) if any(n[i] != numbers[0][i] for n in numbers)]
+        parts, at = [], 0
+        for i in varying:
+            parts.append(first[at : spans[i][0]])
+            at = spans[i][1]
+        parts.append(first[at:])
+        packs[name] = {"parts": parts, "nodes": [[float(n[i]) for i in varying] for n in numbers]}
+    return packs
 
 
 def _rounded(value):
@@ -214,7 +250,7 @@ def write_home(out: Path, data: dict, texts: dict | None = None) -> None:
         page = out / ("index.html" if language == "en" else "zh/index.html")
         page.parent.mkdir(parents=True, exist_ok=True)
         page.write_text(render(template, values), encoding="utf-8")
-    for name in ("home.css", "home.js"):
+    for name in ("home.css", "home.js", "blend.js", "lineup.js"):
         shutil.copyfile(SITE / name, out / name)
     if (SITE / "img").is_dir():
         shutil.copytree(SITE / "img", out / "img", dirs_exist_ok=True)
@@ -241,6 +277,8 @@ def main() -> None:
     (out / "data" / "hero.json").write_text(
         json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8"
     )
+    for name, pack in hero_models().items():
+        (out / "data" / f"hero_sim_{name}.json").write_text(json.dumps(pack, separators=(",", ":")), encoding="utf-8")
     write_home(out, data)
     if not a.skip_docs:
         env = dict(os.environ, DOCS_IN_SITE="1")  # the sidebar then links to the other parts of the site

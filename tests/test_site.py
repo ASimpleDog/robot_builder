@@ -7,25 +7,48 @@ import shutil
 import subprocess
 from pathlib import Path
 
+import mujoco
 import pytest
 
-from robot_bones.server import make_scene
+from robot_bones.server import export_text, make_scene
 
 ROOT = Path(__file__).resolve().parents[1]
 SITE = ROOT / "site"
 NODE = shutil.which("node")
-# What home.js needs of the 3D view of the builder; it keeps the last scene it was given.
+# What home.js needs of the 3D view of the builder; it keeps the last scene it was given and the view made of it.
 VIEWER_STAND_IN = """
+const point = () => ({ x: 0, y: 0, z: 0 });
+export const T = { Vector3: class { constructor(x, y, z) { Object.assign(this, { x, y, z }); } } };
 export class Viewer {
   constructor() {
-    this.controls = {}; this.renderer = { domElement: { style: {} } };
-    this.camera = { setViewOffset() {}, clearViewOffset() {} };
+    this.controls = { target: point() }; this.renderer = { domElement: { style: {} } };
+    this.camera = { position: point(), setViewOffset() {}, clearViewOffset() {} };
     globalThis.__viewer = this;
   }
   clear() {}
-  add(scene) { this.last = scene; return { vis: {}, refresh() {} }; }
+  add(scene) { this.last = scene; this.view = { vis: {}, refresh() {} }; return this.view; }
   fit() {}
+  track() {}
 }
+"""
+# What home.js needs of the simulation of the builder: a robot that moves at the commanded speed.
+SIM_STAND_IN = """
+globalThis.__sims = [];
+export const loadMujoco = async () => ({});
+export class Sim {
+  constructor(mj, xml) {
+    Object.assign(this, { xml, dt: 0.002, fallen: false, steps: 0, resets: 0, pos: [0, 0, 0.3] });
+    globalThis.__sims.push(this);
+  }
+  autoStiffness() { return 3; }
+  setStiffness(k) { this.k = k; }
+  reset() { this.resets++; this.fallen = false; this.pos = [0, 0, 0.3]; }
+  step(n) { this.steps += n; this.pos[0] += n * this.dt * this.gait.cmd.vx; }
+  apply(view) { this.applied = view; }
+  basePos() { return this.pos; }
+  dispose() { this.disposed = true; }
+}
+export class Gait { constructor() { this.ok = true; this.cmd = { on: false, vx: 0, vy: 0, wz: 0 }; } }
 """
 TEXTS = json.loads((SITE / "home.json").read_text(encoding="utf-8"))
 
@@ -48,6 +71,27 @@ def hero(tool):
         return tool.hero_data()
     finally:
         tool.HERO_AXES, tool.HERO_MOTORS = saved
+
+
+@pytest.fixture(scope="module")
+def models(tool):
+    """The MuJoCo models of the small builder on the same 2 x 2 grid."""
+    saved = tool.HERO_AXES, tool.HERO_MOTORS
+    tool.HERO_AXES = {"thigh_len": (140.0, 300.0), "shank_len": (180.0, 380.0)}
+    tool.HERO_MOTORS = ("rs06", "rs04")
+    try:
+        return tool.hero_models()
+    finally:
+        tool.HERO_AXES, tool.HERO_MOTORS = saved
+
+
+NUMBER = re.compile(r"-?\d+\.?\d*(?:[eE][-+]?\d+)?")
+
+
+def same_model(a: str, b: str) -> bool:
+    """Two MJCF texts that differ at most in how their numbers are written."""
+    numbers = [float(n) for n in NUMBER.findall(a)], [float(n) for n in NUMBER.findall(b)]
+    return NUMBER.sub("0", a) == NUMBER.sub("0", b) and numbers[0] == pytest.approx(numbers[1], rel=1e-8, abs=1e-12)
 
 
 def opened(base: dict, delta: dict) -> dict:
@@ -94,7 +138,14 @@ def test_pages_render_in_both_languages(tool, hero, tmp_path):
     assert "<code>asimpledog</code>" in en
     assert 'href="builder/motors.html?lang=en">Actuators</a>' in en and "../builder/motors.html?lang=zh" in zh
     assert re.search(r"rs10p\s+42\s+14\s+125", en)
-    assert (tmp_path / "home.css").is_file() and (tmp_path / "home.js").is_file()
+    assert (tmp_path / "home.css").is_file()
+    for script in re.findall(r'<script type="module" src="([^"]+)">', en):  # and blend.js, which home.js imports
+        assert (tmp_path / script).is_file(), script
+    assert (tmp_path / "blend.js").is_file()
+    # the keys that drive the robot, the three states of the button and the frame of the 3D lineup
+    assert en.count("data-key=") == 4 and 'data-run="Run physics"' in en and 'data-stop="结束仿真"' in zh
+    assert 'data-sim="data/hero_sim_"' in en and 'data-sim="../data/hero_sim_"' in zh
+    assert 'id="lineup" data-src="builder/data/" data-open="builder/index.html?lang=en"' in en
     for picture in re.findall(r'src="(img/[^"]+)"', en):
         assert (tmp_path / picture).is_file(), picture
 
@@ -142,15 +193,32 @@ def test_small_builder_data_holds_each_grid_node(tool, hero):
             assert [g.get("name") for g in scene["geoms"]] == [g.get("name") for g in hero["base"]["geoms"]]
 
 
+def test_small_builder_models_hold_each_grid_node(tool, models):
+    assert list(models) == ["rs06", "rs04"]
+    for name, pack in models.items():
+        assert len(pack["nodes"]) == 4 and all(len(node) == len(pack["parts"]) - 1 for node in pack["nodes"])
+        # the parts with the numbers of the last node between them are the model of that robot
+        last = pack["nodes"][3]
+        pairs = zip(pack["parts"], last, strict=False)
+        text = "".join(part + repr(number) for part, number in pairs) + pack["parts"][-1]
+        request = {"name": "asimpledog", "format": "mjcf", "overrides": {"thigh_len": 300.0, "shank_len": 380.0}}
+        if name != tool.HERO_ALIAS:
+            request["motors"] = {tool.HERO_ALIAS: {"file": name}}
+        assert same_model(text, export_text(request)[0]), name
+
+
 @pytest.mark.skipif(NODE is None, reason="node is not installed")
 @pytest.mark.parametrize("motion", ["", "reduce"])
-def test_small_builder_follows_its_controls(tool, hero, tmp_path, motion):
+def test_small_builder_follows_its_controls(tool, hero, models, tmp_path, motion):
     """home.js runs in Node with a stand-in page: a motor button and a slider change the robot that is drawn."""
     tool.write_home(tmp_path, hero)
     (tmp_path / "data").mkdir()
     (tmp_path / "data" / "hero.json").write_text(json.dumps(hero), encoding="utf-8")
+    for name, pack in models.items():
+        (tmp_path / "data" / f"hero_sim_{name}.json").write_text(json.dumps(pack), encoding="utf-8")
     (tmp_path / "builder").mkdir()
     (tmp_path / "builder" / "viewer.js").write_text(VIEWER_STAND_IN, encoding="utf-8")
+    (tmp_path / "builder" / "sim.js").write_text(SIM_STAND_IN, encoding="utf-8")
     (tmp_path / "package.json").write_text('{"type": "module"}', encoding="utf-8")
     run = [NODE, str(ROOT / "tests" / "site_home.mjs"), str(tmp_path), motion]
     out = subprocess.run(run, capture_output=True, text=True, timeout=60)
@@ -164,3 +232,29 @@ def test_small_builder_follows_its_controls(tool, hero, tmp_path, motion):
         assert float(seen["motors"][m["name"]]["tau"]) == m["tau_peak"]
     assert seen["motors"]["rs04"]["mass"] > seen["motors"]["rs06"]["mass"] + 5
     assert seen["long"]["mass"] > seen["motors"]["rs04"]["mass"] and seen["long"]["shown"] == "300 mm"
+
+    # The physics. It starts with the model of the robot on the screen: at the last node, the exported one.
+    sim = seen["sim"]
+    assert (sim["label"], sim["pressed"], sim["pad"], sim["caption"]) == ("stop", "true", True, "drive")
+    assert sim["stiffness"] == 3
+    corner = {"thigh_len": 300.0, "shank_len": 380.0}
+    request = {"name": "asimpledog", "format": "mjcf", "motors": {"rs06": {"file": "rs04"}}}
+    assert same_model(sim["corner"], export_text({**request, "overrides": corner})[0])
+    # W walks forward for as long as it is down, the camera goes with the robot, and R brings both back
+    assert sim["forward"] == {"on": True, "vx": 0.4, "vy": 0, "wz": 0} and sim["released"]["on"] is False
+    walked = sim["walked"]
+    assert walked["steps"] == 500 and walked["drawn"] is True
+    assert walked["robot"] == pytest.approx(0.4, abs=0.01) and walked["camera"] == walked["target"]
+    assert walked["camera"] == pytest.approx(walked["robot"], abs=0.01)
+    assert sim["fell"] == "fell"
+    assert sim["reset"] == {"caption": "drive", "camera": pytest.approx(0, abs=1e-9), "resets": 2}
+    # A slider change ends that simulation and starts one of the new robot. Between the nodes the model is mixed
+    # from them: MuJoCo compiles it, and it has the mass of the robot built with these lengths.
+    assert sim["edited"] == {"disposed": True, "label": "loading"}
+    assert sim["middle"]["count"] == 2 and sim["middle"]["label"] == "stop"
+    mixed = mujoco.MjModel.from_xml_string(sim["middle"]["xml"])
+    exact = mujoco.MjModel.from_xml_string(export_text({**request, "overrides": {**corner, "thigh_len": 220.0}})[0])
+    assert mixed.nbody == exact.nbody and mixed.nu == exact.nu
+    assert mixed.body_mass == pytest.approx(exact.body_mass, rel=1e-4)
+    assert mixed.body_pos == pytest.approx(exact.body_pos, abs=1e-5)
+    assert sim["stopped"] == {"disposed": True, "label": "run", "pad": False, "caption": "still"}

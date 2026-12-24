@@ -33,7 +33,10 @@ Then open <http://localhost:8000>.
 | --- | --- |
 | `site/home.html` | The page. A `{{name}}` slot takes a text or a value from the build. |
 | `site/home.json` | The texts of both languages, one entry for each slot. |
-| `site/home.css`, `site/home.js` | The style, and the script of the small builder. |
+| `site/home.css` | The style. |
+| `site/home.js` | The small builder and its physics. |
+| `site/blend.js` | The robot between the nodes of the grid: its scene and its MuJoCo model. |
+| `site/lineup.js` | The 3D scene with the robots of the library. |
 | `site/img/` | The pictures. |
 | `site/paper.html` | The section for the paper. |
 | `site/wrangler.jsonc` | The Cloudflare Worker that serves `site/build/`. |
@@ -49,6 +52,15 @@ The top of the homepage shows `asimpledog` with two sliders and a choice of four
 A static page has no Python behind it. The build makes the robot at each node of a 3 × 3 grid of the two lengths, once for each motor, and writes the 36 scenes to `data/hero.json`.
 The page mixes the four scenes around the slider position and draws the result with the viewer of the builder (`builder/viewer.js`).
 
+The **Run physics** button starts the simulation of the builder (`builder/sim.js`, MuJoCo in WebAssembly) with the robot on the screen.
+The page fetches MuJoCo, about 6 MB, and the model of the chosen motor on the first start.
+W A S D and the four keys on the page drive the trot, and R puts the robot back at the start.
+A change of a slider or of the motor ends the simulation and starts one with the new robot.
+
+The build writes the models to `data/hero_sim_<motor>.json`, one file of about 63 kB for each motor.
+The nine MJCF models of a motor have the same text and differ in about 150 of their numbers. The file holds the text once, cut at those numbers, and the numbers of each node.
+`blend.js` mixes the numbers of the four nodes around the slider position and writes the model. At a node, the result is the file that `bones export` writes for that robot.
+
 The constants at the top of `tools/build_site.py` choose what the small builder shows:
 
 | Constant | Meaning |
@@ -58,9 +70,16 @@ The constants at the top of `tools/build_site.py` choose what the small builder 
 | `HERO_MOTORS` | The motors of the buttons. |
 | `HERO_ALIAS` | The motor alias of the robot that a button replaces. |
 
+## The row of robots
+
+The section about the library shows its robots at one scale in a 3D scene.
+`site/lineup.js` loads the scenes of the builder (`builder/data/scene_<robot>.json`, about 440 kB together) when the reader comes near the section, and places them with `Viewer.lineup`, the method behind the Lineup view of the builder.
+The name under a robot is a link to that robot in the builder.
+Until the scene has loaded, and in a browser without WebGL, the page shows the picture `img/lineup-<language>.jpg`.
+
 ## Pictures
 
-`tools/site_pictures.cjs` takes the pictures from the built site with Playwright: the still image that the page shows until the 3D view has loaded, and the row of robots in both languages.
+`tools/site_pictures.cjs` takes the pictures from the built site with Playwright: the still image that the page shows until the small builder has loaded, and the picture of the row of robots in both languages.
 
 ```bash
 uv run python tools/build_site.py --skip-docs

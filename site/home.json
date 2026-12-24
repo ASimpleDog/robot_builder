@@ -28,6 +28,21 @@
     "cta_builder": {"en": "Open the builder", "zh": "打开 Builder"},
     "cta_docs": {"en": "Read the docs", "zh": "看文档"},
     "hero_caption": {"en": "ASimpleDog, 16 motors. Drag the robot to turn it.", "zh": "ASimpleDog，16 台电机。拖动机器人可以旋转。"},
+    "sim_label": {"en": "Physics simulation", "zh": "物理仿真"},
+    "sim_run": {"en": "Run physics", "zh": "运行物理仿真"},
+    "sim_loading": {"en": "Loading MuJoCo", "zh": "正在加载 MuJoCo"},
+    "sim_stop": {"en": "Stop simulation", "zh": "结束仿真"},
+    "sim_reset": {"en": "Reset", "zh": "重置"},
+    "sim_forward": {"en": "Forward", "zh": "前进"},
+    "sim_back": {"en": "Backward", "zh": "后退"},
+    "sim_left": {"en": "Turn left", "zh": "左转"},
+    "sim_right": {"en": "Turn right", "zh": "右转"},
+    "sim_caption": {
+      "en": "Drive with W A S D or the keys on screen. R puts the robot back at the start.",
+      "zh": "用 W A S D 或画面上的方向键控制行走，按 R 回到起点。"
+    },
+    "sim_fell": {"en": "The robot fell. Reset puts it back on its feet.", "zh": "机器人摔倒了，点“重置”让它重新站好。"},
+    "sim_failed": {"en": "The simulation did not start.", "zh": "仿真没有启动。"},
     "poster_alt": {
       "en": "ASimpleDog as Bones draws it: a box trunk, four legs of rods and 16 motors drawn as cylinders.",
       "zh": "Bones 画出的 ASimpleDog：方盒机身，四条由圆杆组成的腿，16 台电机画成圆柱。"
@@ -54,8 +69,8 @@
       "zh": "库里的机器人按同一比例排开：四足、双足、人形和机械臂，都画成电机和连杆。"
     },
     "lineup_caption": {
-      "en": "Robots of the library at one scale, drawn as motors and links. The sizes of the robots of other makers come from their public MuJoCo models.",
-      "zh": "库里的机器人按同一比例摆放，都画成电机和连杆。其他厂家机器人的尺寸取自它们公开的 MuJoCo 模型。"
+      "en": "Robots of the library at one scale, drawn as motors and links. Drag to look around; a name opens that robot in the builder. The sizes of the robots of other makers come from their public MuJoCo models.",
+      "zh": "库里的机器人按同一比例摆放，都画成电机和连杆。拖动可以转动视角，点名字在 Builder 里打开这台机器人。其他厂家机器人的尺寸取自它们公开的 MuJoCo 模型。"
     },
     "motors_caption": {"en": "Motors", "zh": "电机"},
     "robots_caption": {"en": "Robots", "zh": "机器人"},
