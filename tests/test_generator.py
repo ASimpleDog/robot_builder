@@ -79,6 +79,21 @@ def test_every_spec_builds_and_stands(name):
         assert abs(low) < 1e-4, "lowest foot should touch the ground in the home pose"
 
 
+@pytest.mark.parametrize("name", list_robots())
+def test_geoms_joints_links_and_sites_have_names_of_their_own(name):
+    """MuJoCo keeps names per kind of object, so a geom and a joint may share one. A USD conversion puts them in
+    one namespace and renames one of the two, and then a joint is not found under its name."""
+    m = build(resolve(load_spec(name)), scene=False).model
+    kinds = {"geom": m.ngeom, "joint": m.njnt, "body": m.nbody, "site": m.nsite}
+    seen = {}
+    for kind, count in kinds.items():
+        for i in range(count):
+            n = mujoco.mj_id2name(m, getattr(mujoco.mjtObj, f"mjOBJ_{kind.upper()}"), i)
+            if n:
+                seen.setdefault(n, []).append(kind)
+    assert {n: k for n, k in seen.items() if len(k) > 1} == {}
+
+
 @pytest.mark.parametrize("name", [n for n in list_robots() if (load_spec(n).get("meta") or {}).get("source_joints")])
 def test_benchmark_axes_match_source(name):
     """Every joint axis of an imported robot is where the source model has it."""

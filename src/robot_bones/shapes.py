@@ -34,6 +34,11 @@ COLORS = {
     "foot": (0.107, 0.116, 0.109, 1.0),  # oklch(0.23 0.005 152)
 }
 
+# Tag of the ball that a drawing style puts around the motor of a link. The geom is named "<link>_<tag>". With the
+# tag "joint", a link "FL_hip" got the geom "FL_hip_joint", which is the name of a joint on go2, b2 and mini_cheetah.
+# MuJoCo keeps names per kind of object. A USD conversion puts them in one namespace and renames one of the two.
+BALL_TAG = "joint_ball"
+
 
 def _vol(p):
     k = p["kind"]
@@ -529,7 +534,7 @@ def _styled(link, drive, style, opts, sd) -> list:
         return out
     if style == "bone":
         r = float(opts["bone_ratio"]) * ra
-        out.append(sphere(centre, ra, "ball", "joint"))
+        out.append(sphere(centre, ra, "ball", BALL_TAG))
         for p, tag, zb in joins:
             c = _elbow(start, z, p, zb, r)
             if c is not None:  # two pieces; their round ends make the corner
@@ -581,7 +586,7 @@ def _styled(link, drive, style, opts, sd) -> list:
             out.append(sphere(centre, ra, "limb", "limb_ball"))
         return out
     # mannequin
-    out.append(sphere(centre, 0.8 * ra, "joint", "joint"))
+    out.append(sphere(centre, 0.8 * ra, "joint", BALL_TAG))
     for p, _rb, tag in ends:
         L = float(np.linalg.norm(p - centre))
         r = min(0.7 * ra, max(0.45 * ra, 0.17 * L))
