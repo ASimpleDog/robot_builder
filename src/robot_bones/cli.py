@@ -301,7 +301,7 @@ def cmd_from_fusion(a):
 def cmd_static(a):
     from .static_site import export_static
 
-    print(export_static(Path(a.out)))
+    print(export_static(Path(a.out), python=Path(a.python) if a.python else None))
 
 
 def cmd_mcp(a):
@@ -432,8 +432,9 @@ def main(argv=None):
     s.add_argument("--json", action="store_true", help="also write the values that differ from the spec")
     s.add_argument("-o", "--out", help="folder for the MJCF files (default build/from_fusion)")
     s.set_defaults(fn=cmd_from_fusion)
-    s = sub.add_parser("static", help="write a self-contained view-only HTML page")
+    s = sub.add_parser("static", help="write the viewer as plain files that need no server")
     s.add_argument("out")
+    s.add_argument("--python", metavar="DIR", help="folder with a Pyodide runtime: the copy then changes dimensions")
     s.set_defaults(fn=cmd_static)
     s = sub.add_parser("mcp", help="run the MCP server for AI agents on standard input and output")
     s.set_defaults(fn=cmd_mcp)

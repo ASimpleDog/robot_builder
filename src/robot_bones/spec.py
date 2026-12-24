@@ -43,10 +43,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import numpy as np
-import yaml
 
 from .expr import ExprError, evaluate, evaluate_vec
-from .motors import SIZE_KEYS, Motor, resolve_motors
+from .motors import SIZE_KEYS, Motor, read_yaml, resolve_motors
 from .texts import check_zh
 
 PACKAGE_DIR = Path(__file__).resolve().parent
@@ -318,7 +317,7 @@ def load_spec(name_or_path, robots_dir: Path | None = None) -> dict:
         p = found
     if not p.exists():
         raise SpecError(f"robot file not found: {p}")
-    d = with_parent(yaml.safe_load(p.read_text(encoding="utf-8")), p.parent, p)
+    d = with_parent(read_yaml(p.read_text(encoding="utf-8")), p.parent, p)
     if not isinstance(d, dict) or "base" not in d:
         raise SpecError(f"{p.name}: a robot spec needs a 'base' link")
     d.setdefault("name", p.stem)

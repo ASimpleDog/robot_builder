@@ -5,11 +5,16 @@
     site/build/data/hero.json    the robots of the small builder on the homepage
     site/build/data/hero_sim_<motor>.json    their MuJoCo models, for the physics of the small builder
     site/build/builder/          the web viewer as static files (`bones static`)
+    site/build/builder/py/       Pyodide and this package, so that the builder changes dimensions without a server
     site/build/docs/             the documentation site (docs/build_docs.py)
 
 Run it from the repository root: `uv run python tools/build_site.py`. `--base-url` is the public address of the site;
 it gives absolute links in the documentation's `llms.txt` and in the tags for link previews (`og:image`, `og:url`).
-`--skip-docs` leaves the documentation out, for a quick look at the homepage.
+`--skip-docs` leaves the documentation out, for a quick look at the homepage. `--skip-python` leaves Pyodide out; the
+builder is then view-only.
+
+Pyodide is not in the repository. `site/pyodide.json` names its files, where each comes from and its hash; the first
+build downloads them into `site/.pyodide/` (or the folder in `BONES_PYODIDE_CACHE`) and later builds reuse them.
 
 The sources of the homepage are in `site/`: `home.html` is the page with `{{name}}` slots, `home.json` holds the
 texts of both languages, the style `home.css` and the scripts `home.js`, `blend.js` and `lineup.js` are copied as they
@@ -20,13 +25,18 @@ that link previews show; the same tool saves it as `img/og-<language>.jpg`.
 from __future__ import annotations
 
 import argparse
+import base64
+import hashlib
 import html
+import io
 import json
 import os
 import re
 import shutil
 import subprocess
 import sys
+import tarfile
+import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -292,12 +302,49 @@ def write_home(out: Path, data: dict, texts: dict | None = None, base_url: str =
         shutil.copytree(SITE / "img", out / "img", dirs_exist_ok=True)
 
 
+def _download(url: str) -> bytes:
+    print(f"downloading {url}")
+    request = urllib.request.Request(url, headers={"User-Agent": "bones-site-build"})
+    with urllib.request.urlopen(request, timeout=300) as r:
+        return r.read()
+
+
+def pyodide_runtime(cache: Path | None = None) -> Path:
+    """The folder with the Pyodide files that the builder needs (see ``robot_bones.static_site.write_python``):
+    the runtime from its npm package, the wheels, and a lock file that lists only these wheels. Every file is
+    checked against the hash in ``site/pyodide.json``; a file already in ``cache`` is not downloaded again."""
+    pin = json.loads((SITE / "pyodide.json").read_text(encoding="utf-8"))
+    cache = Path(cache or os.environ.get("BONES_PYODIDE_CACHE") or SITE / ".pyodide") / pin["version"]
+    cache.mkdir(parents=True, exist_ok=True)
+    runtime = pin["runtime"]
+    if any(not (cache / f).is_file() for f in runtime["files"]):
+        blob = _download(runtime["url"])
+        if base64.b64encode(hashlib.sha512(blob).digest()).decode() != runtime["sha512"]:
+            raise SystemExit(f"{runtime['url']}: the file does not match the hash in site/pyodide.json")
+        with tarfile.open(fileobj=io.BytesIO(blob), mode="r:gz") as tar:
+            for f in runtime["files"]:
+                (cache / f).write_bytes(tar.extractfile(f"package/{f}").read())
+    packages = {}
+    for key, package in pin["packages"].items():
+        path = cache / package["file_name"]
+        if not path.is_file():
+            path.write_bytes(_download(package["url"]))
+        if hashlib.sha256(path.read_bytes()).hexdigest() != package["sha256"]:
+            path.unlink()
+            raise SystemExit(f"{package['url']}: the file does not match the hash in site/pyodide.json")
+        packages[key] = {k: v for k, v in package.items() if k != "url"}
+    lock = {"info": pin["info"], "packages": packages}
+    (cache / "pyodide-lock.json").write_text(json.dumps(lock, separators=(",", ":")), encoding="utf-8")
+    return cache
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description="Build the project site into site/build.")
     ap.add_argument("-o", "--out", type=Path, default=SITE / "build")
     ap.add_argument("--base-url", default=os.environ.get("SITE_BASE_URL", ""), help="public address of the site")
     ap.add_argument("--skip-docs", action="store_true", help="leave the documentation out")
     ap.add_argument("--skip-builder", action="store_true", help="keep the builder that is already in the folder")
+    ap.add_argument("--skip-python", action="store_true", help="leave Pyodide out: the builder is then view-only")
     a = ap.parse_args()
     out = a.out.resolve()
     out.mkdir(parents=True, exist_ok=True)
@@ -308,6 +355,7 @@ def main() -> None:
             out / "builder",
             home={"en": "../index.html", "zh": "../zh/index.html"},
             docs=None if a.skip_docs else {"en": "../docs/en/", "zh": "../docs/zh/"},
+            python=None if a.skip_python else pyodide_runtime(),
         )
         for page, text in (("index.html", "way_builder_p"), ("motors.html", "way_motors_p")):
             words = texts["texts"]

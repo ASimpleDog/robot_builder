@@ -166,15 +166,29 @@ def spec_text(name: str) -> str:
     return source.read_text(encoding="utf-8")
 
 
-def spec_with_overrides_text(name: str, overrides: dict, motors: dict) -> str:
+def spec_with_overrides_text(name: str, overrides: dict, motors: dict, rename: dict | None = None) -> str:
+    """The robot file of ``name`` with the edited values written in, comments and layout kept. ``rename`` gives the
+    file a ``name`` and a ``label`` of its own, for a design that started from this robot."""
     y = YAML()
     y.preserve_quotes = True
     y.width = 200
     doc = y.load(spec_text(name))
     _apply(doc, overrides, motors)
+    if rename:
+        label = str(rename.get("label") or rename.get("name") or name)
+        doc["name"] = file_name(str(rename.get("name") or label)) or f"my_{name}"
+        doc["label"] = label
+        if (doc.get("zh") or {}).get("label"):
+            doc["zh"]["label"] = label
     buf = io.StringIO()
     y.dump(doc, buf)
     return buf.getvalue()
+
+
+def file_name(text: str) -> str:
+    """``text`` as the name of a robot file: lower-case letters, digits and ``_``."""
+    out = "".join(c if c.isascii() and c.isalnum() else "_" for c in text.strip().lower())
+    return "_".join(p for p in out.split("_") if p)
 
 
 def save_overrides(name: str, overrides: dict, motors: dict, save_as: str | None = None) -> str:
@@ -202,10 +216,9 @@ def save_overrides(name: str, overrides: dict, motors: dict, save_as: str | None
 
 
 def load_spec_text(text: str) -> dict:
-    import yaml
-
+    from .motors import read_yaml
     from .spec import with_parent
 
-    d = with_parent(yaml.safe_load(text))
+    d = with_parent(read_yaml(text))
     d.setdefault("name", "robot")
     return d

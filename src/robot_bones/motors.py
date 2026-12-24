@@ -53,6 +53,14 @@ PROP_DEFAULTS = {
     "rotor_mass_frac": 0.1,  # share of the mass that turns with the output
 }
 
+# libyaml where PyYAML was built with it: the same data, several times faster than the pure-Python loader
+_Loader = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
+
+
+def read_yaml(text: str):
+    """Parse YAML text into plain Python data."""
+    return yaml.load(text, Loader=_Loader)  # noqa: S506 (a safe loader either way)
+
 
 @dataclass
 class Motor:
@@ -205,7 +213,7 @@ def _no_adapter(geometry: dict, where: str) -> dict:
 
 
 def load_motor_file(path: Path) -> Motor:
-    d = yaml.safe_load(Path(path).read_text(encoding="utf-8"))
+    d = read_yaml(Path(path).read_text(encoding="utf-8"))
     return Motor(
         name=d.get("name", Path(path).stem),
         label=d.get("label", ""),

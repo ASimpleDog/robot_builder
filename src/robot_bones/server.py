@@ -88,7 +88,10 @@ def export_text(req: dict) -> tuple[str, str]:
     fmt = req.get("format", "mjcf")
     spec = load_spec(req["name"])
     if fmt == "yaml":
-        return var.spec_with_overrides_text(req["name"], req.get("overrides") or {}, req.get("motors") or {}), "yaml"
+        text = var.spec_with_overrides_text(
+            req["name"], req.get("overrides") or {}, req.get("motors") or {}, rename=req.get("rename") or None
+        )
+        return text, "yaml"
     robot = resolve(
         spec,
         overrides=req.get("overrides"),
@@ -103,6 +106,69 @@ def export_text(req: dict) -> tuple[str, str]:
     skin = skins.skin_for_mjcf(robot.name, BUILD_DIR / "export" / robot.name) if req.get("skin") else None
     b = build(robot, scene=True, skin=skin, terrain=req.get("terrain") or None)
     return b.xml(), "xml"
+
+
+def sample_scenes(req: dict) -> list:
+    """Variants of one robot, each with its scene (see variations.sample)."""
+    out = []
+    for ov in var.sample(
+        req["name"],
+        int(req.get("n", 12)),
+        int(req.get("seed", 0)),
+        float(req.get("spread", 0.3)),
+        base=req.get("overrides"),
+    ):
+        try:
+            sc = make_scene(
+                {"name": req["name"], "overrides": ov, "motors": req.get("motors"), "preset": req.get("preset")}
+            )
+            out.append({"overrides": ov, "scene": sc})
+        except Exception as e:
+            out.append({"overrides": ov, "error": str(e)})
+    return out
+
+
+POSTS = (
+    *("/api/build", "/api/export", "/api/save", "/api/variations"),
+    *("/api/designmap", "/api/terrain", "/api/studio"),
+)
+
+
+def answer(path: str, req: dict) -> dict:
+    """What the viewer gets for one POST. The server sends it as JSON. A page without a server runs this package
+    in the browser and calls the function itself (``web/py.js``)."""
+    if path == "/api/build":
+        return make_scene(req)
+    if path == "/api/export":
+        text, ext = export_text(req)
+        return {"text": text, "ext": ext}
+    if path == "/api/save":
+        saved = var.save_overrides(
+            req["name"], req.get("overrides") or {}, req.get("motors") or {}, req.get("save_as") or None
+        )
+        return {"saved": saved}
+    if path == "/api/variations":
+        return {"variants": sample_scenes(req)}
+    if path == "/api/designmap":
+        return design_map(req)
+    if path == "/api/terrain":
+        from .terrain import terrain_payload
+
+        return terrain_payload(req)
+    if path == "/api/studio":
+        return launch_studio(req)
+    raise LookupError(f"unknown endpoint {path}")
+
+
+def answer_text(path: str, body: str) -> str:
+    """``answer`` for a caller that passes JSON text. A failure comes back as ``{"error": ...}``, as the server
+    sends it."""
+    try:
+        return json.dumps(answer(path, json.loads(body or "{}")))
+    except SpecError as e:
+        return json.dumps({"error": str(e)})
+    except Exception as e:
+        return json.dumps({"error": f"{type(e).__name__}: {e}"})
 
 
 def write_model_file(req: dict) -> Path:
@@ -265,66 +331,11 @@ class Handler(BaseHTTPRequestHandler):
             req = self._body()
         except Exception:
             return self._json({"error": "bad JSON"}, 400)
-        if u.path == "/api/build":
-            r = self._guard(lambda: make_scene(req))
-            if r is not None:
-                self._json(r)
-        elif u.path == "/api/export":
-            r = self._guard(lambda: export_text(req))
-            if r is not None:
-                self._json({"text": r[0], "ext": r[1]})
-        elif u.path == "/api/save":
-            r = self._guard(
-                lambda: var.save_overrides(
-                    req["name"], req.get("overrides") or {}, req.get("motors") or {}, req.get("save_as") or None
-                )
-            )
-            if r is not None:
-                self._json({"saved": r})
-        elif u.path == "/api/variations":
-
-            def go():
-                out = []
-                for ov in var.sample(
-                    req["name"],
-                    int(req.get("n", 12)),
-                    int(req.get("seed", 0)),
-                    float(req.get("spread", 0.3)),
-                    base=req.get("overrides"),
-                ):
-                    try:
-                        sc = make_scene(
-                            {
-                                "name": req["name"],
-                                "overrides": ov,
-                                "motors": req.get("motors"),
-                                "preset": req.get("preset"),
-                            }
-                        )
-                        out.append({"overrides": ov, "scene": sc})
-                    except Exception as e:
-                        out.append({"overrides": ov, "error": str(e)})
-                return {"variants": out}
-
-            r = self._guard(go)
-            if r is not None:
-                self._json(r)
-        elif u.path == "/api/designmap":
-            r = self._guard(lambda: design_map(req))
-            if r is not None:
-                self._json(r)
-        elif u.path == "/api/terrain":
-            from .terrain import terrain_payload
-
-            r = self._guard(lambda: terrain_payload(req))
-            if r is not None:
-                self._json(r)
-        elif u.path == "/api/studio":
-            r = self._guard(lambda: launch_studio(req))
-            if r is not None:
-                self._json(r)
-        else:
-            self._json({"error": "unknown endpoint"}, 404)
+        if u.path not in POSTS:
+            return self._json({"error": "unknown endpoint"}, 404)
+        r = self._guard(lambda: answer(u.path, req))
+        if r is not None:
+            self._json(r)
 
     def _static(self, path):
         if path in ("", "/"):

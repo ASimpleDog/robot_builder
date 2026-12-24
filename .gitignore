@@ -189,3 +189,6 @@ vendor/
 .DS_Store
 # Downloaded vendor models for tools/import_benchmarks.py
 /third_party/
+
+# Pyodide files that the site build downloads (tools/build_site.py)
+site/.pyodide/
