@@ -10,7 +10,7 @@ meta:
   order: 30
   source: "limxdynamics/robot-description PF_TRON1A"
   license: "Apache-2.0"
-  compare: {mass_src: 18.233, ndof_src: 6, max_joint_err_mm: 0, max_axis_err_deg: 0, max_com_err_mm: 1}
+  compare: {mass_src: 18.233, ndof_src: 6, max_joint_err_mm: 0, max_axis_err_deg: 0, max_com_err_mm: 0.3}
   # A point on each joint axis and the axis direction at the source model's zero pose (base frame, mm), for checking
   source_joints:
     abad_L_Joint: [55.56, 105, -260.2, 1, 0, 0]
@@ -34,7 +34,7 @@ params:
   knee_L_Link_foot_r: {value: 32, min: 16, max: 64, desc: Radius of the foot ball, group: Leg}
 motors:
   m80: {generic: {tau_peak: 80}}   # 4 joints
-  m80_896g: {generic: {tau_peak: 80, mass: 0.896}}   # 2 joints
+  m80_891g: {generic: {tau_peak: 80, mass: 0.891}}   # 2 joints
 templates:
   leg:
       name: abad_L_Joint
@@ -60,22 +60,22 @@ templates:
             damping: 0.01
             link:
               name: hip_L_Link
-              mass: 1.373
-              com: [40, -18.8, 84.1]
+              mass: 1.377
+              com: [39.4, -14, 84.1]
               shape: {type: ball_rod, ball: false}
               children:
                 - name: knee_L_Joint
-                  motor: m80_896g
+                  motor: m80_891g
                   out: [knee_L_x, knee_L_y, knee_L_z]
                   z: [0, 1, 0]
-                  motor_shift: -56.3
+                  motor_shift: -65.1
                   sign: -1
                   range: [-50, 78]
                   damping: 0.01
                   link:
                     name: knee_L_Link
                     mass: 0.378
-                    com: [42.3, 16, -61.6]
+                    com: [42.3, 18, -61.5]
                     shape: {type: ball_rod, ball: false}
                     foot: {pos: [knee_L_Link_foot_x, 0, knee_L_Link_foot_z], r: knee_L_Link_foot_r, mass: 0.083}
 base:

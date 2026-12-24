@@ -61,20 +61,21 @@ templates:
             link:
               name: THIGH
               mass: 0.873
-              com: [-7.3, 25.2, -205.5]
+              com: [-7.3, 13.7, -205.5]
               shape: {type: ball_rod, ball: false}
               children:
                 - name: KFE
                   motor: m40
                   out: [0, KFE_y, KFE_z]
-                  z: [0, 1, 0]
-                  motor_shift: 17.8
+                  z: [0, -1, 0]
+                  motor_shift: 20.3
+                  sign: -1
                   init: -46
                   damping: 1
                   link:
                     name: SHANK
                     mass: 0.325
-                    com: [79.3, -18.7, -154.1]
+                    com: [79.3, -10.5, -154.1]
                     shape: {type: ball_rod, ball: false}
                     foot: {pos: [SHANK_foot_x, SHANK_foot_y, SHANK_foot_z], r: SHANK_foot_r, mass: 0.071}
 base:
@@ -85,5 +86,5 @@ base:
   children:
     - {use: leg, prefix: LF_}
     - {use: leg, prefix: LH_, reflect: [-1, 1, 1], joints: {HAA: {sign: -1}, HFE: {init: -23}, KFE: {init: 46}}}
-    - {use: leg, prefix: RF_, reflect: [1, -1, 1], joints: {HFE: {sign: -1}, KFE: {sign: -1}}}
-    - {use: leg, prefix: RH_, reflect: [-1, -1, 1], joints: {HAA: {sign: -1}, HFE: {sign: -1, init: -23}, KFE: {sign: -1, init: 46}}}
+    - {use: leg, prefix: RF_, reflect: [1, -1, 1], joints: {HFE: {sign: -1}, KFE: {sign: 1}}}
+    - {use: leg, prefix: RH_, reflect: [-1, -1, 1], joints: {HAA: {sign: -1}, HFE: {sign: -1, init: -23}, KFE: {sign: 1, init: 46}}}

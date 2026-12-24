@@ -122,3 +122,38 @@ def test_foot_mass_and_generic_mass_are_taken_from_the_file():
     m, _ = zero_pose(spec)
     assert np.isclose(m.body("shank").mass[0], 0.2 + 0.05 + 0.09, atol=1e-6), "structure, foot, knee output flange"
     assert np.isclose(m.body("thigh").mass[0], 0.4 + 0.81 + 0.09, atol=1e-6), "structure, knee stator, hip flange"
+
+
+def rod_of(robot, name, shapes="prims"):
+    """End points of the rod and of the stub at the knee of link ``name``: drawn shapes, or those with the mass."""
+    by_tag = {p["tag"]: p for p in getattr(link(robot, name), shapes)}
+    rod = by_tag["limb_0" if shapes == "prims" else "rod_0"]
+    stub = by_tag.get("limb_stub_0" if shapes == "prims" else "rod_0_stub")
+    return rod["p0"], rod["p1"], stub
+
+
+def test_a_link_between_parallel_axes_runs_square_to_them():
+    """The knee axis is parallel to the hip axis. A knee joint point that lies 60 mm along the axis leaves the
+    rod of the thigh in the plane of the hip's joint point, and a stub along the knee axis covers the 60 mm."""
+    flat = resolve(leg(thigh={"shape": {"type": "ball_rod"}}, knee={"center": [0, 0, -200]}))
+    off = resolve(leg(thigh={"shape": {"type": "ball_rod"}}, knee={"center": [0, 60, -200]}))
+    for shapes in ("prims", "mass_prims"):
+        p0, p1, stub = rod_of(flat, "thigh", shapes)
+        q0, q1, stub_off = rod_of(off, "thigh", shapes)
+        assert stub is None
+        assert np.allclose(q0, p0) and np.allclose(q1, p1), "the rod stays where it is without the offset"
+        assert np.allclose(stub_off["p0"], q1) and np.allclose(stub_off["p1"] - stub_off["p0"], [0, 60, 0])
+    # the masses and the joint are those the file gives: only the shape of the thigh differs
+    m, d = zero_pose(leg(thigh={"shape": {"type": "ball_rod"}}, knee={"center": [0, 60, -200]}))
+    assert np.allclose(d.xanchor[m.joint("knee").id] - d.xanchor[m.joint("hip").id], [0, 0.06, -0.2], atol=1e-9)
+    assert float(m.body_mass.sum()) == float(zero_pose(leg(thigh={"shape": {"type": "ball_rod"}}))[0].body_mass.sum())
+
+
+def test_a_small_offset_and_a_crossing_axis_leave_the_rod_as_it_is():
+    """Under 0.5 mm along the axis the rod runs to the joint point, and so it does to a motor across its axis."""
+    near = resolve(leg(thigh={"shape": {"type": "ball_rod"}}, knee={"center": [0, 0.4, -200]}))
+    p0, p1, stub = rod_of(near, "thigh")
+    assert stub is None and p1[1] - p0[1] != 0
+    across = resolve(leg(thigh={"shape": {"type": "ball_rod"}}, knee={"center": [0, 60, -200], "z": [1, 0, 0]}))
+    p0, p1, stub = rod_of(across, "thigh")
+    assert stub is None and np.allclose(p1, joint(across, "knee").p_mount)

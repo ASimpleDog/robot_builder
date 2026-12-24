@@ -9,6 +9,11 @@ A link starts at the centre of the output face of the motor that drives it.
 The output face is the outer face of the flange, or of the [adapter disc](motors.md) if the robot has one.
 The link ends at the centre of the mounting face of each motor that it carries, or at a foot.
 
+Between two parallel joint axes a link runs square to them, in the plane of its own joint point.
+Where the joint point of the next motor lies off that plane, a stub of rod along the axis covers the distance.
+The upper arm of `ur5e` is a straight rod, and the 131 mm between it and the forearm are a stub along the elbow axis, where the elbow motor sits.
+The two axes count as parallel up to 30° between them. An offset under 0.5 mm stays in the rod.
+
 ## Shapes
 
 Write the shape in the robot file under `shape` (one) or `shapes` (a list).

@@ -62,21 +62,21 @@ base:
             link:
               name: upper_arm_link
               mass: 6.556
-              com: [164.9, -23.5, 0]
+              com: [164.9, -19.2, 0]
               shape: {type: ball_rod, ball: false}
               children:
                 - name: elbow_joint
                   motor: m150
                   out: [elbow_x, elbow_y, 0]
                   z: [0, -1, 0]
-                  motor_shift: -74.4 + elbow_y
+                  motor_shift: -57.1 + elbow_y
                   sign: -1
                   range: [-179.99, 179.99]
                   init: 90
                   link:
                     name: forearm_link
                     mass: 1.551
-                    com: [150.9, 2.8, 0]
+                    com: [150.9, 4.8, 0]
                     shape: {type: ball_rod, ball: false}
                     children:
                       - name: wrist_1_joint

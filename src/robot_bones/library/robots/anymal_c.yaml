@@ -63,21 +63,21 @@ templates:
             link:
               name: THIGH
               mass: 1.862
-              com: [-0.1, 9.9, -238.7]
+              com: [-0.1, 3.7, -238.7]
               shape: {type: ball_rod, ball: false}
               children:
                 - name: KFE
                   motor: m80
                   out: [0, KFE_y, KFE_z]
                   z: [0, 1, 0]
-                  motor_shift: 6
+                  motor_shift: 16.5
                   range: [-540, 540]
                   init: -46
                   damping: 1
                   link:
                     name: SHANK
                     mass: 0.379
-                    com: [74.6, 4.1, -51.9]
+                    com: [74.6, 0.8, -51.9]
                     shape: {type: ball_rod, ball: false}
                     foot: {pos: [SHANK_foot_x, SHANK_foot_y, SHANK_foot_z], r: SHANK_foot_r, mass: 0.088}
 base:

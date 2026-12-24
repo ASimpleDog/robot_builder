@@ -434,6 +434,19 @@ def _trim_end(pts, origin, axis, radius, half):
     return pts
 
 
+def _square_end(start, z, j, p):
+    """Where the rod of a link ends at the motor of joint ``j`` that it carries: ``p``, a point on the axis of ``j``
+    at a joint point that lies in the plane of the link's own joint point.
+
+    Between two axes within 30 degrees of parallel a link runs square to the far one. Where the joint point of
+    ``j`` is off that plane, the rod still ends in the plane and the rest is a stub along the axis: the room the
+    motor takes there. An offset under 0.5 mm is left as it is."""
+    if float(np.linalg.norm(np.cross(z, j.z))) >= 0.5:
+        return p
+    d = float(np.dot(j.p_link - start, j.z))
+    return p if abs(d) < 0.5 else p - j.z * d
+
+
 def _styled(link, drive, style, opts, sd) -> list:
     """Schematic link between its driving motor and the motors (or foot) it carries.
 
@@ -461,15 +474,17 @@ def _styled(link, drive, style, opts, sd) -> list:
     out = []
     # A link joins the output flange of the motor that drives it to the mounting face of each motor it carries.
     # A motor that was slid along its axis keeps the rod where it was: a stub along the axis reaches the face.
+    # The same stub covers what the joint point of a motor on a parallel axis is off the plane of this link.
     start, stubs = a0, []
     if abs(j0.shift) > 1e-6:
         start = a0 - z * j0.shift
         stubs.append((a0, start, "drive"))
     joins = []
     for i, j in enumerate(link.joints):
-        if abs(j.shift) > 1e-6:
-            joins.append((j.p_mount - j.z * j.shift, str(i), j.z))
-            stubs.append((joins[-1][0], j.p_mount, str(i)))
+        end = _square_end(start, z, j, j.p_mount - j.z * j.shift)
+        if float(np.linalg.norm(j.p_mount - end)) > 1e-6:
+            joins.append((end, str(i), j.z))
+            stubs.append((end, j.p_mount, str(i)))
         else:
             joins.append((j.p_mount, str(i), j.z))
     if link.foot is not None:
@@ -618,9 +633,9 @@ def resolve_link_shapes(link, opts) -> list:
                     prims.append(
                         sphere(j.p_center, sd.get("r_b", j.motor.envelope_radius * scale), "ball", f"ball_{i}")
                     )
-                end = j.p_center - j.z * j.shift
+                end = _square_end(a0 - z * j0.shift, z, j, j.p_center - j.z * j.shift)
                 prims += _rod(centre, end, rr, "rod", f"rod_{i}", sd, [z, j.z])
-                if abs(j.shift) > 1e-6:
+                if float(np.linalg.norm(j.p_center - end)) > 1e-6:
                     prims.append(capsule(end, j.p_center, rr, "rod", f"rod_{i}_stub"))
         if link.foot is not None:
             if kind == "ball_rod":
