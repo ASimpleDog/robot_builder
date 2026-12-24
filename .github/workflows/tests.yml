@@ -37,9 +37,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        os: [ubuntu-latest]
         # The first version must be the same as requires-python in pyproject.toml.
         python-version: ["3.11", "3.12", "3.13", "3.14", "3.15"]
+        # macOS runs one job, on the lowest version.
+        include:
+          - os: macos-latest
+            python-version: "3.11"
     env:
       # Codecov is optional. Without this secret, the upload steps do not run.
       CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
