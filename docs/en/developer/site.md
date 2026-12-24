@@ -9,7 +9,7 @@ The site has three parts. `tools/build_site.py` builds all of them into `site/bu
 | `/builder/motors.html` | The motor library, a second page of the viewer. | `bones static` |
 | `/docs/` | The documentation. | `docs/` |
 
-Inside the site, the name in the top bar of the builder and of the motor library leads to the homepage, the motor library links to the documentation, and the sidebar of the documentation has links to the homepage, the builder and the motor library.
+Inside the site, the name in the top bar of the builder and of the motor library leads to the homepage, both pages link to the documentation, and the sidebar of the documentation has links to the homepage, the builder and the motor library.
 
 ## Build
 

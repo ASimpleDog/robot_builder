@@ -66,6 +66,9 @@ if (ST?.home) { // inside the project site, the name in the top bar leads to the
   link.className = 'brand'; link.href = ST.home[LANG] || ST.home.en;
   link.append(...brand.childNodes); brand.replaceWith(link);
 }
+if (ST?.docs) { // inside the project site, the documentation is one of the pages
+  const a = $('#nav-docs'); a.href = `${ST.docs[LANG] || ST.docs.en}index.html`; a.hidden = false;
+}
 { // the language button names the other language, in that language
   const b = $('#btn-lang'), other = LANG === 'en' ? 'zh' : 'en';
   if (other === 'zh') { b.textContent = '中文'; b.lang = 'zh-CN'; b.title = '中文'; b.setAttribute('aria-label', '中文'); }

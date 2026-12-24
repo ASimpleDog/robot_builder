@@ -2,11 +2,6 @@
 html:has(body.motors), body.motors { height: auto; }
 body.motors { overflow: auto; min-height: 100vh; }
 .motors .bar { position: sticky; top: 0; z-index: 5; height: 48px; }
-.pages { display: flex; align-self: stretch; gap: 22px; margin-left: 14px; }
-.pages a { display: flex; align-items: center; color: var(--ink); text-decoration: none; border-bottom: 2px solid transparent; border-top: 2px solid transparent; white-space: nowrap; }
-.pages a[hidden] { display: none; }
-.pages a:hover { color: var(--signal-deep); }
-.pages a[aria-current="page"] { border-bottom-color: var(--signal); font-weight: 700; }
 
 .lib { --sheet-w: 468px; display: grid; grid-template-columns: minmax(0, 1fr) var(--sheet-w); grid-template-rows: auto auto 1fr; align-items: start; }
 .find { grid-column: 1; padding: 26px 30px 0; }
@@ -88,7 +83,6 @@ body.motors { overflow: auto; min-height: 100vh; }
   .adding { padding: 14px 16px 32px; }
 }
 @media (max-width: 520px) {
-  .pages { gap: 14px; margin-left: 2px; }
   .filters input[type="search"] { width: 132px; }
   .sheet .cells { grid-template-columns: repeat(2, 1fr); }
   .sheet .cells div:nth-child(2) { border-right: 0; }

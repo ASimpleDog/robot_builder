@@ -12,14 +12,18 @@
 <body>
 <div id="app">
   <header class="bar">
-    <div class="brand"><svg class="mark" viewBox="0 0 128 128" aria-hidden="true"><path fill="currentColor" d="M48.9 41.8L67.29 55.59A22 22 0 0 1 75.09 45.19L56.7 31.4ZM50.65 110.54L77.96 82.58A22 22 0 0 1 68.66 73.49L41.35 101.46Z"/><circle cx="40" cy="27" r="16" fill="none" stroke="currentColor" stroke-width="12"/><circle cx="46" cy="106" r="13" fill="currentColor"/><circle cx="88" cy="63" r="17" fill="var(--signal)"/></svg><b>Bones</b><span data-en="parametric robot generator">参数化机器人生成器</span></div>
+    <div class="brand"><svg class="mark" viewBox="0 0 128 128" aria-hidden="true"><path fill="currentColor" d="M48.9 41.8L67.29 55.59A22 22 0 0 1 75.09 45.19L56.7 31.4ZM50.65 110.54L77.96 82.58A22 22 0 0 1 68.66 73.49L41.35 101.46Z"/><circle cx="40" cy="27" r="16" fill="none" stroke="currentColor" stroke-width="12"/><circle cx="46" cy="106" r="13" fill="currentColor"/><circle cx="88" cy="63" r="17" fill="var(--signal)"/></svg><b>Bones</b></div>
+    <nav class="pages" aria-label="页面" data-en-aria-label="Pages">
+      <a href="index.html" aria-current="page" data-en="Robots">机器人</a>
+      <a href="motors.html" data-en="Motors">电机</a>
+      <a id="nav-docs" href="#" hidden data-en="Docs">文档</a>
+    </nav>
     <nav class="modes" role="tablist" aria-label="视图" data-en-aria-label="Views">
       <button data-mode="edit" role="tab" data-en="Edit">编辑</button>
       <button data-mode="lineup" role="tab" data-en="Lineup">阵容</button>
       <button data-mode="variations" role="tab" data-en="Variants">变体</button>
     </nav>
     <button class="tourbtn" id="btn-tour" aria-pressed="false" title="页面自己把各项功能演示一遍，约两分钟，随时可以暂停或退出" data-en-title="The page shows its features in turn, in about two minutes. You can pause or leave at any time." data-en="Tour">导览</button>
-    <a class="pagelink" href="motors.html" data-en="Motor library">电机库</a>
     <div class="actions">
       <span class="status" id="status"></span>
       <div class="menu live" id="export-menu">
