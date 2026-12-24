@@ -17,7 +17,7 @@ model = design.model()  # mujoco.MjModel
 
 - 基座上的自由关节，选项 `floating` 为 `false` 时没有；
 - 每个关节一个转动关节和一个位置执行器，力矩上限取电机的峰值力矩；
-- 每个关节的 armature、阻尼和摩擦，取自电机属性；
+- 每个关节的 armature、阻尼和摩擦，取自电机属性；机器人文件的关节上写了 `damping` 的，阻尼用它；
 - 每个[关键点](motors.md)上一个 site，每只脚一个触地传感器，基座上一个 IMU；
 - 名为 `home` 的关键帧，是初始位姿，最低的那只脚刚好着地；
 - 地面、灯光和相机。`design.build(scene=False)` 不带这些。

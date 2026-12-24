@@ -61,6 +61,15 @@ bones import go2.xml go2 --motor calf=rs10p
 
 `calf` 是匹配关节名的正则表达式。Python 里写 `import_model(xml, name, motors={"calf": "rs10p"})`。
 
+关节的阻尼默认取自电机。加上 `--damping source`，每个关节沿用原模型里这个关节的阻尼，
+写在机器人文件关节的 `damping` 上。原模型里没有阻尼的关节写成 `damping: 0`。
+
+```bash
+bones import go2.xml go2 --motor calf=rs10p --damping source
+```
+
+Python 里写 `import_model(xml, name, damping="source")`。
+
 | 名字 | 原模型 | 原模型的许可证 | 轴位置最大偏差 | 连杆质心最大偏差 |
 | --- | --- | --- | --- | --- |
 | `go2` | MuJoCo Menagerie，`unitree_go2` | BSD-3-Clause | 0 mm | 0 mm |

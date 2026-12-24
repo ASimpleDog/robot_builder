@@ -223,7 +223,7 @@ class _Builder:
                     type=mujoco.mjtJoint.mjJNT_HINGE,
                     axis=j.axis.tolist(),
                     armature=float(j.armature if j.armature is not None else m.armature),
-                    damping=float(m.properties["damping"]),
+                    damping=float(j.damping if j.damping is not None else m.properties["damping"]),
                     frictionloss=float(m.properties["frictionloss"]),
                 )
                 if j.range is not None:

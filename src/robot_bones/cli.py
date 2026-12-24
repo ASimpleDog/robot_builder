@@ -133,7 +133,7 @@ def cmd_import(a):
         if not (joint and sep and motor):
             raise SpecError(f"--motor takes JOINT=MOTOR, got '{item}'")
         motors[joint] = motor
-    path = import_model(a.xml, a.name, label=a.label, skin=not a.no_skin, motors=motors)
+    path = import_model(a.xml, a.name, label=a.label, skin=not a.no_skin, motors=motors, damping=a.damping)
     print(f"wrote {path}")
 
 
@@ -365,6 +365,12 @@ def main(argv=None):
         default=[],
         metavar="JOINT=MOTOR",
         help="put this motor of the library on the joints whose name matches the regular expression JOINT",
+    )
+    s.add_argument(
+        "--damping",
+        choices=["motor", "source"],
+        default="motor",
+        help="where the damping of a joint comes from: its motor (default) or the joint of the source model",
     )
     s.set_defaults(fn=cmd_import)
     s = sub.add_parser("urdf", help="write URDF and an actuator table")

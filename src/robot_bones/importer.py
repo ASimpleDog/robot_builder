@@ -39,6 +39,7 @@ class Node:
         self.range = None
         self.init = 0.0
         self.tau = 20.0
+        self.damping = None  # N m s/rad, when the joint keeps the damping of the source joint
         self.motor = ""
         self.foot = None  # (pos mm relative to the anchor, radius mm)
         self.mass = 0.0
@@ -87,7 +88,7 @@ def _rz(deg):
 
 
 def _match(a: Node, b: Node, S, tol=0.4):
-    if len(a.children) != len(b.children) or a.motor != b.motor:
+    if len(a.children) != len(b.children) or a.motor != b.motor or a.damping != b.damping:
         return False
     if np.linalg.norm(S * a.delta - b.delta) > tol:
         return False
@@ -245,6 +246,7 @@ def import_model(
     init=None,
     motor_mass="source",
     motors=None,
+    damping="motor",
     verbose=False,
 ) -> Path:
     """Write ``robots/<name>.yaml`` (and ``skins/<name>.rgsk``) from the model at ``xml``.
@@ -258,7 +260,11 @@ def import_model(
     balance nearer to the joint than the source link does; ``"torque"`` keeps the mass that the torque gives.
     ``motors`` maps a regular expression on the joint name to a motor of the library: those joints get that motor
     with its own size, mass and torque instead of one estimated from the peak torque.
+    ``damping="motor"`` leaves the damping of a joint to its motor; ``"source"`` gives each joint the damping of
+    the source joint (N*m*s/rad), also where that is zero.
     """
+    if damping not in ("motor", "source"):
+        raise ValueError(f"damping is 'motor' or 'source', not {damping!r}")
     m = load_source(xml)
     d = mujoco.MjData(m)
     mujoco.mj_forward(m, d)
@@ -350,6 +356,8 @@ def import_model(
             if t is None and m.jnt_actfrclimited[j]:
                 t = float(max(abs(m.jnt_actfrcrange[j])))
             nd.tau = t if t else 20.0
+            if damping == "source":
+                nd.damping = round(float(m.dof_damping[m.jnt_dofadr[j]]), 6)
             nd.link = _ident(m.body(b).name) if k == len(hs) - 1 else _ident(nd.name) + "_link"
             if k == len(hs) - 1:
                 nd.bodies = [b]
@@ -729,6 +737,8 @@ def import_model(
                 lines.append(f"{pad}  range: [{_n(n.range[0], 2)}, {_n(n.range[1], 2)}]")
             if abs(n.init) > 1e-6:
                 lines.append(f"{pad}  init: {_n(n.init, 2)}")
+            if n.damping is not None:
+                lines.append(f"{pad}  damping: {_n(n.damping, 6)}")
             lines.append(f"{pad}  link:")
             lines.append(f"{pad}    name: {strip(n.link)}")
             lines.append(f"{pad}    mass: {_n(n.mass)}")

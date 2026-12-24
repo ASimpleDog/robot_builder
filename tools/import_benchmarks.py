@@ -7,9 +7,11 @@ The vendor files are not part of this repository. Clone these repositories into 
     https://github.com/limxdynamics/robot-description
     https://github.com/Improbable-AI/rapid-locomotion-rl
 
-Then run:  python tools/import_benchmarks.py <that folder> [-v] [name ...]
+Then run:  python tools/import_benchmarks.py <that folder> [-v] [--damping source] [--no-skin] [name ...]
 
 With -v every link is listed with its mass, how far its centre of mass is from the source's, and where its motor sits.
+--damping source gives each joint the damping of the source joint instead of the damping of its motor.
+--no-skin leaves the skin packs as they are. The files go to the robot library, or to $BONES_HOME if that is set.
 """
 
 import sys
@@ -136,9 +138,16 @@ ROBOTS = [
 
 
 def main():
-    root = Path(sys.argv[1])
-    verbose = "-v" in sys.argv[2:]
-    only = set(sys.argv[2:]) - {"-v"}
+    root, rest = Path(sys.argv[1]), sys.argv[2:]
+    extra = {}
+    if "--damping" in rest:
+        at = rest.index("--damping")
+        extra["damping"] = rest[at + 1]
+        del rest[at : at + 2]
+    if "--no-skin" in rest:
+        extra["skin"] = False
+    verbose = "-v" in rest
+    only = set(rest) - {"-v", "--no-skin"}
     for r in ROBOTS:
         r = dict(r)
         if only and r["name"] not in only:
@@ -149,7 +158,7 @@ def main():
             continue
         name = r.pop("name")
         print(f"import {name}")
-        import_model(xml, name, verbose=verbose, **r)
+        import_model(xml, name, verbose=verbose, **r, **extra)
 
 
 if __name__ == "__main__":

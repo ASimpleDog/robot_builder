@@ -17,7 +17,7 @@ The model has:
 
 - a free joint on the base, unless the option `floating` is `false`;
 - one hinge joint and one position actuator for each joint, with the torque limit of the motor;
-- armature, damping and friction of each joint from the motor properties;
+- armature, damping and friction of each joint from the motor properties, or the `damping` that the joint gives in the robot file;
 - a site at each [key point](motors.md), a touch sensor at each foot and an IMU on the base;
 - a keyframe `home` with the home pose, with the lowest foot on the ground;
 - a floor, a light and a camera. `design.build(scene=False)` leaves them out.

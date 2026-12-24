@@ -62,6 +62,15 @@ bones import go2.xml go2 --motor calf=rs10p
 
 `calf` is a regular expression on the joint name. In Python, `import_model(xml, name, motors={"calf": "rs10p"})` does the same.
 
+The damping of a joint comes from its motor. With `--damping source` each joint keeps the damping of the source joint,
+written as `damping` on the joint in the robot file. A joint without damping in the source gets `damping: 0`.
+
+```bash
+bones import go2.xml go2 --motor calf=rs10p --damping source
+```
+
+In Python this is `import_model(xml, name, damping="source")`.
+
 | Name | Source model | Licence of the source | Largest axis offset | Largest offset of a link's centre of mass |
 | --- | --- | --- | --- | --- |
 | `go2` | MuJoCo Menagerie, `unitree_go2` | BSD-3-Clause | 0 mm | 0 mm |

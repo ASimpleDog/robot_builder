@@ -60,6 +60,7 @@ When the joint turns, the marker moves away from the zero line on the body.
 
 Each joint gets a position servo with `kp = 1.43 * tau_peak` and `kd = 0.071 * tau_peak`.
 To use other gains, give `kp` and `kd` on the joint in the robot file.
+A joint can give `damping` too, in N·m·s/rad. It replaces the damping of the motor on that joint.
 
 ## The motor library
 

@@ -1,10 +1,13 @@
-"""The importer on a small leg written here: motors sized from the torque, and motors taken from the library."""
+"""The importer on a small leg written here: motors sized from the torque, motors taken from the library,
+and joints that keep the damping of the source joints."""
 
 import mujoco
 import pytest
 
 from robot_bones import build, load_motor, load_spec, resolve
+from robot_bones.cli import main
 from robot_bones.importer import import_model
+from robot_bones.urdf import actuator_table, to_urdf
 
 LEG = """
 <mujoco model="leg">
@@ -77,3 +80,72 @@ def test_go2_has_a_library_motor_on_its_knees():
     motors = {j.name: j.motor.name for j in robot.joints()}
     assert {motors[k] for k in motors if k.endswith("calf_joint")} == {"rs10p"}
     assert {motors[k] for k in motors if not k.endswith("calf_joint")} == {"m24"}
+
+
+def _damping(m):
+    return {m.joint(j).name: float(m.dof_damping[m.jnt_dofadr[j]]) for j in range(m.njnt) if m.jnt_type[j] == 3}
+
+
+def _with_damping(tmp_path, xml, **options):
+    src = tmp_path / "model.xml"
+    src.write_text(xml, encoding="utf-8")
+    path = import_model(src, "model", out_dir=tmp_path / "robots", skin=False, **options)
+    return path.read_text(encoding="utf-8"), build(resolve(load_spec(path)), scene=False)
+
+
+DAMPED = LEG.replace('name="hip" axis', 'name="hip" damping="1.5" axis')
+
+
+def test_import_leaves_the_damping_to_the_motors(tmp_path):
+    """Without the option the file has no damping lines, and each joint has the damping of its motor."""
+    text, b = _with_damping(tmp_path, DAMPED)
+    assert "damping" not in text
+    assert _damping(b.model) == pytest.approx({"hip": 0.002 * 30, "knee": 0.002 * 40})
+
+
+def test_import_keeps_the_damping_of_the_source_joints(tmp_path):
+    """``damping="source"`` writes the damping of each source joint, also where it is zero."""
+    text, b = _with_damping(tmp_path, DAMPED, damping="source")
+    assert text.count("damping: 1.5") == 1 and text.count("damping: 0\n") == 1
+    assert _damping(b.model) == {"hip": 1.5, "knee": 0.0}
+    # the URDF and the actuator table carry the same numbers; the servo gains stay those of the motors
+    assert '<dynamics damping="1.5"' in to_urdf(b)
+    table = actuator_table(b)["joints"]
+    assert table["hip"]["joint_damping"] == 1.5 and table["knee"]["joint_damping"] == 0.0
+    assert table["hip"]["damping"] == pytest.approx(0.071 * 30)
+    with pytest.raises(ValueError, match="damping"):
+        _with_damping(tmp_path, DAMPED, damping="none")
+
+
+def test_limbs_with_different_damping_keep_their_own(tmp_path):
+    """Two mirrored legs share their parameters only where the damping is the same too."""
+    leg = LEG[LEG.index('      <body name="thigh"') : LEG.index("    </body>\n  </worldbody>")]
+    other = leg.replace('pos="0.1 0.1 0"', 'pos="0.1 -0.1 0"')
+    for name in ("thigh", "hip", "shank", "knee", "foot"):
+        other = other.replace(f'name="{name}"', f'name="{name}_r"')
+    drive = '    <motor joint="hip_r" forcerange="-30 30" ctrlrange="-30 30"/>\n'
+    drive += '    <motor joint="knee_r" forcerange="-40 40" ctrlrange="-40 40"/>\n'
+    two = LEG.replace(leg, leg + other).replace("  </actuator>", drive + "  </actuator>")
+    same = two.replace(' axis="0 1 0" range="-60 60"', ' damping="1" axis="0 1 0" range="-60 60"')
+    apart = same.replace('name="hip_r" damping="1"', 'name="hip_r" damping="2"')
+    text, b = _with_damping(tmp_path, same, damping="source")
+    assert _damping(b.model) == {"hip": 1.0, "knee": 0.0, "hip_r": 1.0, "knee_r": 0.0}
+    text_apart, b = _with_damping(tmp_path, apart, damping="source")
+    assert _damping(b.model) == {"hip": 1.0, "knee": 0.0, "hip_r": 2.0, "knee_r": 0.0}
+    assert text.count("damping:") < text_apart.count("damping:"), "the two legs no longer share one description"
+
+
+def test_a_joint_in_a_robot_file_can_state_its_damping(tmp_path):
+    src = tmp_path / "leg.xml"
+    src.write_text(LEG, encoding="utf-8")
+    spec = load_spec(import_model(src, "leg", out_dir=tmp_path / "robots", skin=False))
+    spec["base"]["children"][0]["damping"] = 0.75
+    assert _damping(build(resolve(spec), scene=False).model) == pytest.approx({"hip": 0.75, "knee": 0.002 * 40})
+
+
+def test_import_command_takes_the_damping_option(tmp_path, monkeypatch):
+    monkeypatch.setenv("BONES_HOME", str(tmp_path / "home"))
+    src = tmp_path / "leg.xml"
+    src.write_text(DAMPED, encoding="utf-8")
+    assert main(["import", str(src), "damped_leg", "--no-skin", "--damping", "source"]) == 0
+    assert "damping: 1.5" in (tmp_path / "home" / "robots" / "damped_leg.yaml").read_text(encoding="utf-8")

@@ -129,6 +129,7 @@ class Joint:
     init: float = 0.0  # degrees, home pose
     locked: float | None = None  # degrees; if set the joint is frozen at this angle
     armature: float | None = None
+    damping: float | None = None  # N m s/rad at the joint; None: the damping of the motor
     kp: float | None = None
     kd: float | None = None
     child: Link = None
@@ -490,6 +491,7 @@ class _Expander:
             init=self._num(d.get("init", 0), env, f"{jname}.init"),
             locked=None if d.get("locked") is None else self._num(d["locked"], env, f"{jname}.locked"),
             armature=None if d.get("armature") is None else float(d["armature"]),
+            damping=None if d.get("damping") is None else float(d["damping"]),
             kp=None if d.get("kp") is None else float(d["kp"]),
             kd=None if d.get("kd") is None else float(d["kd"]),
             parent=parent,
