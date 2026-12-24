@@ -244,10 +244,10 @@ function seg(options, current, on) {
 
 // ---------------------------------------------------------------- robot
 // Open a robot of the library as the start of a new design, or (keep) build the current design again.
-async function openRobot(name, { keep = false, look = !keep } = {}) {
+async function openRobot(name, { keep = false, look = !keep, own = false } = {}) {
   if (!keep) {
     S.overrides = {}; S.motors = {}; S.preset = ''; S.pose = {}; S.sel = null; S.skinMix = 0; Object.assign(S.sim, { stiffUser: null, pinUser: null, gait: 'stand' });
-    S.design = { id: newId(), name: freshName(), named: false };
+    S.design = { id: newId(), name: freshName(), named: false, own };
   }
   S.name = name;
   setAddress();
@@ -305,10 +305,11 @@ const same = (a, b) => JSON.stringify(a || {}) === JSON.stringify(b || {});
 function setAddress() {
   if (S.mode !== 'edit' || !S.design || tour.on) return;
   const d = S.design;
-  const hash = pristine() ? S.name : `my=${pack({ i: d.id, n: d.name, b: S.name, o: S.overrides, m: S.motors, p: S.preset || undefined })}`;
+  const mine = d.own || designs.some((x) => x.id === d.id);
+  const hash = pristine() && !mine ? S.name : `my=${pack({ i: d.id, n: d.name, b: S.name, o: S.overrides, m: S.motors, p: S.preset || undefined })}`;
   history.replaceState(null, '', `#${hash}`);
 }
-// Called when a build has landed: keep the design if the visitor has changed or named it.
+// Called when a build has landed: keep the design if the visitor has changed or named it, or made it with New.
 let keepT = 0;
 function keepDesign(now = false) {
   clearTimeout(keepT);
@@ -317,7 +318,7 @@ function keepDesign(now = false) {
     if (!d || tour.on || S.mode !== 'edit') return;
     setAddress();
     const i = designs.findIndex((x) => x.id === d.id);
-    if (i < 0 && pristine()) return;
+    if (i < 0 && pristine() && !d.own) return;
     const rec = { id: d.id, name: d.name, named: !!d.named, base: S.name, overrides: { ...S.overrides }, motors: structuredClone(S.motors), preset: S.preset || '', pic: i < 0 ? null : designs[i].pic };
     const fresh = i < 0 || designs[i].name !== rec.name;
     const redraw = i < 0 || !same(designs[i].overrides, rec.overrides) || !same(designs[i].motors, rec.motors) || designs[i].preset !== rec.preset;
@@ -355,6 +356,13 @@ function openDesign(d) {
   S.pose = {}; S.sel = null; Object.assign(S.sim, { stiffUser: null, pinUser: null, gait: 'stand' });
   store.set('bones.current', d.id);
   return openRobot(d.base, { keep: true, look: true });
+}
+// The New card adds a design. The design in view stays in the list too, changed or not: New adds a card and takes
+// none away.
+function newDesign() {
+  if (S.mode !== 'edit') setMode('edit', false);
+  if (S.design && view && S.scene) { S.design.own = true; keepDesign(true); }
+  return openRobot(START, { own: true });
 }
 function removeDesign(d) {
   const i = designs.findIndex((x) => x.id === d.id);
@@ -445,7 +453,7 @@ function renderShelf() {
     mine.append(h('div', { class: 'mine' }, card, del));
   }
   const startLabel = S.robots.find((r) => r.name === START)?.label || START;
-  mine.append(h('button', { class: 'card new', title: tr`新建一台，从 ${startLabel} 改起`, onclick: () => { if (S.mode !== 'edit') setMode('edit', false); openRobot(START); } },
+  mine.append(h('button', { class: 'card new', title: tr`新建一台，从 ${startLabel} 改起`, onclick: () => newDesign() },
     h('span', { class: 'plus', 'aria-hidden': 'true' }, '+'), h('span', { class: 'nm' }, tr('新建'))));
   el.append(h('h2', { class: 'sec' }, tr('我搭的机器人')), mine, h('h2', { class: 'sec' }, tr('从已有的机器人开始')));
   const groups = [[tr('本项目'), (r) => !r.source && r.kind !== 'demo'], [tr('对标已有机器人'), (r) => !!r.source], [tr('零件演示'), (r) => r.kind === 'demo']];

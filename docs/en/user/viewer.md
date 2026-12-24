@@ -35,8 +35,8 @@ The page opens on a robot of your own. It starts as a copy of `asimpledog`.
 | --- | --- |
 | Change the robot | Move a slider in the Parameters tab, or select another motor in the Motors tab. The robot is built again after each change. |
 | Name it | Select the name in the box at the lower left and type a new one. |
-| Start another one | **New** in the robot list starts another copy of `asimpledog`. A card under **Start from a robot** starts a copy of that robot. |
-| Find it again | The page keeps each robot that you changed or named in the storage of the browser, with a picture. **My robots** lists them, and the next visit opens the last one. The × on a card deletes the robot at the second press. |
+| Start another one | **New** in the robot list adds a card with another copy of `asimpledog` and keeps the robot in view as a card too. A card under **Start from a robot** starts a copy of that robot. |
+| Find it again | The page keeps each robot that you changed, named or made with **New** in the storage of the browser, with a picture. **My robots** lists them, and the next visit opens the last one. The × on a card deletes the robot at the second press. |
 | Send it to someone | **Share** in the top bar copies the address of the page. The address holds the base robot, the changed values, the motors and the name. The link opens the same robot in any browser, and that browser adds it to its own list. |
 
 The Variants view samples around your robot, and the design map has your robot in its middle cell.
